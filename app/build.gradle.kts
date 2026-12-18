@@ -25,6 +25,7 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        resourceConfigurations += listOf("ar", "en")
     }
 
     signingConfigs {
@@ -57,7 +58,6 @@ android {
         jniLibs { useLegacyPackaging = true } // native libs must be extractable to be executed
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
-    androidResources { localeFilters += listOf("ar", "en") }
 }
 
 dependencies {
