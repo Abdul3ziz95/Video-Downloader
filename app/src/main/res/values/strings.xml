@@ -84,7 +84,7 @@
     <string name="err_invalid_url">الرابط غير صحيح. تأكد من لصق رابط كامل يبدأ بـ http.</string>
     <string name="err_unsupported">هذا الموقع أو الرابط غير مدعوم حالياً. جرّب تحديث المحرك من الإعدادات.</string>
     <string name="err_not_found">المحتوى محذوف أو غير موجود.</string>
-    <string name="err_private">المحتوى خاص أو يتطلب تسجيل دخول، ولا يدعم التطبيق تجاوز ذلك.</string>
+    <string name="err_private">المحتوى خاص أو يتطلب تسجيل دخولاً فعلاً (يخبرنا الموقع بذلك صراحة)، ولا يدعم التطبيق تجاوز ذلك.</string>
     <string name="err_drm">المحتوى محمي بـ DRM ولا يمكن تحميله.</string>
     <string name="err_timeout">انتهت مهلة الاتصال. حاول مرة أخرى.</string>
     <string name="err_offline">لا يوجد اتصال بالإنترنت.</string>
@@ -97,4 +97,6 @@
     <string name="err_update">فشل تحديث المحرك.</string>
     <string name="err_engine_init">تعذر تشغيل محرك التحميل على هذا الجهاز.</string>
     <string name="err_unknown">حدث خطأ غير متوقع.</string>
+    <string name="err_extract">المحرك الحالي لا يستطيع قراءة هذا الموقع (يتغير الموقع باستمرار). حدّث المحرك من الإعدادات ثم أعد المحاولة.</string>
+    <string name="err_blocked">حجب الموقع الطلب مؤقتاً. حدّث المحرك من الإعدادات أو جرّب بعد قليل أو بشبكة أخرى.</string>
 </resources>

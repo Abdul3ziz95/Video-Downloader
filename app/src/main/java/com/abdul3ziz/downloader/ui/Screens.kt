@@ -122,7 +122,13 @@ fun HomeScreen(vm: MainVM, openFiles: () -> Unit, openHistory: () -> Unit) {
             ) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.ErrorOutline, null); Spacer(Modifier.width(12.dp))
-                    Text(stringResource(state.res), Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(state.res))
+                        if (!state.detail.isNullOrBlank()) {
+                            Text(state.detail, style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(top = 6.dp), maxLines = 8)
+                        }
+                    }
                     TextButton(onClick = vm::analyze) { Text(stringResource(R.string.retry)) }
                 }
             }

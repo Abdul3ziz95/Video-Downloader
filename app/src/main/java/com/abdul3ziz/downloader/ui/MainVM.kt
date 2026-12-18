@@ -25,7 +25,7 @@ import java.io.File
 sealed interface AnalyzeState {
     data object Idle : AnalyzeState
     data object Loading : AnalyzeState
-    data class Error(val res: Int) : AnalyzeState
+    data class Error(val res: Int, val detail: String? = null) : AnalyzeState
     data class Result(val info: MediaInfo) : AnalyzeState
 }
 
@@ -66,9 +66,9 @@ class MainVM : ViewModel() {
             state = try {
                 AnalyzeState.Result(Engine.analyze(ctx, link))
             } catch (e: EngineException) {
-                AnalyzeState.Error(e.messageRes)
+                AnalyzeState.Error(e.messageRes, e.message)
             } catch (e: Exception) {
-                AnalyzeState.Error(R.string.err_unknown)
+                AnalyzeState.Error(R.string.err_unknown, e.message)
             }
         }
     }

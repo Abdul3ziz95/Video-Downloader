@@ -149,15 +149,27 @@ object Engine {
     fun selector(maxHeight: Int): String =
         if (maxHeight <= 0) "bv*+ba/b" else "bv*[height<=$maxHeight]+ba/b[height<=$maxHeight]"
 
+    /** Keeps only the useful "ERROR: ..." part of yt-dlp's output. */
+    fun cleanDetail(raw: String): String {
+        val lines = raw.lines().map { it.trim() }.filter { it.isNotBlank() }
+        val err = lines.lastOrNull { it.contains("ERROR", ignoreCase = true) } ?: lines.lastOrNull() ?: ""
+        return err.take(400)
+    }
+
     fun mapError(raw: String): EngineException {
         val m = raw.lowercase()
         val res = when {
             "unsupported url" in m -> R.string.err_unsupported
             "drm" in m -> R.string.err_drm
-            "private" in m || "login" in m || "sign in" in m || "members-only" in m ||
-                "age" in m && "confirm" in m -> R.string.err_private
-            "404" in m || "not available" in m || "removed" in m || "deleted" in m ||
-                "does not exist" in m -> R.string.err_not_found
+            "private video" in m || "video is private" in m || "login required" in m ||
+                "requires login" in m || "sign in to confirm" in m || "members-only" in m ||
+                "this content is only available for registered" in m -> R.string.err_private
+            "unable to extract" in m || "failed to parse" in m || "extractorerror" in m ||
+                "unable to download webpage" in m && "http error 4" !in m -> R.string.err_extract
+            "http error 403" in m || "http error 429" in m || "blocked" in m ||
+                "ip address" in m || "rate-limit" in m || "too many requests" in m -> R.string.err_blocked
+            "http error 404" in m || "video unavailable" in m || "has been removed" in m ||
+                "been deleted" in m || "does not exist" in m -> R.string.err_not_found
             "timed out" in m || "timeout" in m -> R.string.err_timeout
             "unable to resolve" in m || "network is unreachable" in m ||
                 "no address associated" in m || "failed to resolve" in m ||
@@ -166,6 +178,6 @@ object Engine {
             "ffmpeg" in m || "postprocessing" in m -> R.string.err_merge
             else -> R.string.err_analyze
         }
-        return EngineException(res, raw)
+        return EngineException(res, cleanDetail(raw))
     }
 }

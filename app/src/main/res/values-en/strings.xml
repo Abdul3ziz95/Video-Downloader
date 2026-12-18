@@ -97,4 +97,6 @@
     <string name="err_update">Engine update failed.</string>
     <string name="err_engine_init">The download engine could not start on this device.</string>
     <string name="err_unknown">An unexpected error occurred.</string>
+    <string name="err_extract">The current engine cannot read this site (sites change constantly). Update the engine in Settings and retry.</string>
+    <string name="err_blocked">The site blocked the request temporarily. Update the engine in Settings, wait a bit, or try another network.</string>
 </resources>
