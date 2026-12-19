@@ -138,6 +138,11 @@ jobs:
           target: google_apis
           disable-animations: true
           script: gradle :app:connectedDebugAndroidTest -PtestAbi=x86_64 --stacktrace
+      - name: Show test failure reason
+        if: always()
+        run: |
+          grep -rhoE "(ANALYZE FAILED|DOWNLOAD FAILED|EMPTY FILE)[^&]{0,600}" app/build/outputs/androidTest-results app/build/reports/androidTests 2>/dev/null | head -5 || true
+          grep -rho 'tests="[0-9]*" failures="[0-9]*"' app/build/outputs/androidTest-results 2>/dev/null | head -2 || true
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
