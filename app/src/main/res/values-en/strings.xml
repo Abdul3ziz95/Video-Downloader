@@ -174,8 +174,4 @@
     <string name="login_skip">Skip</string>
     <string name="err_bad_host">Could not reach this site. Make sure the link is correct and points to a video or supported file.</string>
     <string name="play">Play</string>
-    <string name="cookies_import">Import cookies file (cookies.txt)</string>
-    <string name="cookies_import_hint">Alternative if the sign-in page does not work: sign in with a browser (e.g. Firefox or Kiwi on Android), export cookies as cookies.txt with an add-on such as "Get cookies.txt LOCALLY", then pick the file here. It stays on your device.</string>
-    <string name="cookies_import_failed">Could not read the file.</string>
-    <string name="cookies_import_none">No valid signed-in session for a supported platform was found in the file. Make sure you were signed in when you exported it.</string>
 </resources>

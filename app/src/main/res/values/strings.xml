@@ -174,8 +174,4 @@
     <string name="login_skip">تخطي</string>
     <string name="err_bad_host">تعذّر الوصول إلى هذا الموقع. تأكد أن الرابط صحيح ويخص فيديو أو ملفاً مدعوماً.</string>
     <string name="play">تشغيل</string>
-    <string name="cookies_import">استيراد ملف كوكيز (cookies.txt)</string>
-    <string name="cookies_import_hint">طريقة بديلة إذا لم تعمل صفحة الدخول: سجّل دخولك في متصفح (مثل Firefox أو Kiwi على أندرويد)، ثم صدّر الكوكيز بصيغة cookies.txt بإضافة مثل «Get cookies.txt LOCALLY»، واختر الملف هنا. يبقى الملف على جهازك فقط.</string>
-    <string name="cookies_import_failed">تعذّرت قراءة الملف.</string>
-    <string name="cookies_import_none">لم أجد في الملف جلسة تسجيل دخول صالحة لأي منصة مدعومة. تأكد أنك كنت مسجّلاً في المتصفح وقت التصدير.</string>
 </resources>
