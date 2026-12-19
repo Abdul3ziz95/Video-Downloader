@@ -82,7 +82,8 @@ class MainVM : ViewModel() {
     private fun classify(link: String, e: EngineException, afterLogin: Boolean): AnalyzeState.Error {
         if (e.kind == ErrorKind.LOGIN && CookieStore.has(ctx, link)) {
             val kind = if (afterLogin) ErrorKind.NOT_ALLOWED else ErrorKind.EXPIRED
-            return AnalyzeState.Error(e.messageRes, e.message, kind)
+            val detail = (e.message ?: "") + "\n\n[app] " + CookieStore.describe(ctx, link)
+            return AnalyzeState.Error(e.messageRes, detail, kind)
         }
         return AnalyzeState.Error(e.messageRes, e.message, e.kind)
     }
@@ -112,6 +113,11 @@ class MainVM : ViewModel() {
     fun finishLogin(cookieHeader: String) {
         val req = loginRequest ?: return
         loginRequest = null
+        // Only a real signed-in session counts; anonymous visitor cookies do not.
+        if (!CookieStore.hasSession(req.domain, cookieHeader)) {
+            state = AnalyzeState.Error(R.string.login_incomplete_body, null, ErrorKind.INCOMPLETE)
+            return
+        }
         if (CookieStore.save(ctx, req.domain, cookieHeader)) analyze(afterLogin = true)
         else state = AnalyzeState.Error(R.string.login_no_session)
     }

@@ -50,7 +50,8 @@ fun AppRoot(vm: MainVM) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val state = vm.state
     val login = vm.loginRequest
-    val fullScreen = login != null || state is AnalyzeState.Result
+    var sub by rememberSaveable { mutableIntStateOf(0) } // 0 none, 1 about, 2 privacy
+    val fullScreen = login != null || state is AnalyzeState.Result || sub != 0
 
     // A shared link or an analysis error must always be visible: go to Home.
     LaunchedEffect(state) {
@@ -63,13 +64,15 @@ fun AppRoot(vm: MainVM) {
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             when {
+                sub == 1 -> AboutScreen { sub = 0 }
+                sub == 2 -> PrivacyScreen { sub = 0 }
                 login != null -> LoginScreen(login, vm)
                 state is AnalyzeState.Result -> DetailsScreen(state.info, vm)
                 else -> when (Tab.entries[tab]) {
                     Tab.Home -> HomeScreen(vm, openFiles = { tab = 2 }, openHistory = { tab = 1 })
                     Tab.Downloads -> DownloadsScreen(vm)
                     Tab.Files -> FilesScreen(vm)
-                    Tab.Settings -> SettingsScreen(vm)
+                    Tab.Settings -> SettingsScreen(vm, onAbout = { sub = 1 }, onPrivacy = { sub = 2 })
                 }
             }
         }

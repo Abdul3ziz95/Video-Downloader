@@ -37,7 +37,7 @@ data class MediaInfo(
     val tags: List<String> = emptyList()
 )
 
-enum class ErrorKind { GENERIC, LOGIN, UPDATE, NOT_ALLOWED, EXPIRED }
+enum class ErrorKind { GENERIC, LOGIN, UPDATE, NOT_ALLOWED, EXPIRED, INCOMPLETE }
 
 class EngineException(
     val messageRes: Int,
@@ -96,6 +96,32 @@ object CookieStore {
         for ((n, v) in pairs) sb.append(".$domain\tTRUE\t/\tTRUE\t2147483647\t$n\t$v\n")
         File(dir(ctx), "$domain.txt").writeText(sb.toString())
         return true
+    }
+
+    private fun names(header: String) = header.split(";").mapNotNull {
+        val t = it.trim(); val i = t.indexOf('=')
+        if (i > 0) t.substring(0, i) else null
+    }.toSet()
+
+    /** True only if the cookies contain a real signed-in session (not just anonymous visitor cookies). */
+    fun hasSession(domain: String, header: String): Boolean {
+        val n = names(header)
+        return when (domain) {
+            "tiktok.com" -> n.any { it in setOf("sessionid", "sessionid_ss", "sid_tt") }
+            "instagram.com" -> "sessionid" in n
+            "facebook.com" -> "c_user" in n && "xs" in n
+            "x.com" -> "auth_token" in n
+            else -> true
+        }
+    }
+
+    /** Cookie NAMES only (never values) for the technical details box. */
+    fun describe(ctx: Context, url: String): String {
+        val f = fileFor(ctx, url) ?: return "cookies: none"
+        val n = f.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+            .mapNotNull { it.split("\t").getOrNull(5) }.toSet()
+        val d = domainOf(url) ?: ""
+        return "cookies: ${n.size} sent, signed-in session: ${if (hasSession(d, n.joinToString("; ") { "$it=1" })) "yes" else "NO"}"
     }
 
     fun clearAll(ctx: Context) {

@@ -62,12 +62,11 @@ import com.abdul3ziz.downloader.data.Status
 import android.text.format.Formatter
 
 @Composable
-fun SettingsScreen(vm: MainVM) {
+fun SettingsScreen(vm: MainVM, onAbout: () -> Unit, onPrivacy: () -> Unit) {
     val ctx = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val s by vm.settings.collectAsState()
     val downloads by vm.downloads.collectAsState()
-    var dialog by remember { mutableStateOf<Int?>(null) }
     val used = downloads.filter { it.status == Status.COMPLETED }.sumOf { it.totalBytes }
     val cleared = stringResource(R.string.sessions_cleared)
 
@@ -162,9 +161,9 @@ fun SettingsScreen(vm: MainVM) {
         }
 
         SoftCard(Modifier.fillMaxWidth()) {
-            LinkRow(Icons.Filled.Shield, stringResource(R.string.privacy)) { dialog = R.string.privacy }
+            LinkRow(Icons.Filled.Shield, stringResource(R.string.privacy)) onPrivacy
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = cs.outlineVariant)
-            LinkRow(Icons.Filled.Info, stringResource(R.string.about)) { dialog = R.string.about }
+            LinkRow(Icons.Filled.Info, stringResource(R.string.about)) onAbout
         }
 
         SoftCard(Modifier.fillMaxWidth()) {
@@ -182,15 +181,6 @@ fun SettingsScreen(vm: MainVM) {
             }
         }
         Spacer(Modifier.height(8.dp))
-    }
-
-    dialog?.let { d ->
-        AlertDialog(
-            onDismissRequest = { dialog = null },
-            title = { Text(stringResource(d)) },
-            text = { Text(stringResource(if (d == R.string.privacy) R.string.privacy_text else R.string.about_text)) },
-            confirmButton = { TextButton({ dialog = null }) { Text(stringResource(R.string.close)) } }
-        )
     }
 }
 

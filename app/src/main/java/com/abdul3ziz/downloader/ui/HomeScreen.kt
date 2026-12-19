@@ -178,6 +178,10 @@ private fun ErrorArea(vm: MainVM, e: AnalyzeState.Error) {
                 Icons.Filled.Schedule, Semantic.warning,
                 stringResource(R.string.session_expired_title), stringResource(R.string.session_expired_body)
             ) { OutlineButton(stringResource(R.string.login_again), null, { vm.startLogin() }) }
+            ErrorKind.INCOMPLETE -> NoticeBox(
+                Icons.Filled.Schedule, Semantic.warning,
+                stringResource(R.string.login_incomplete_title), stringResource(R.string.login_incomplete_body)
+            ) { OutlineButton(stringResource(R.string.login_again), null, { vm.startLogin() }) }
             ErrorKind.NOT_ALLOWED -> NoticeBox(
                 Icons.Filled.Person, Semantic.danger,
                 stringResource(R.string.not_allowed_title), stringResource(R.string.not_allowed_body)
