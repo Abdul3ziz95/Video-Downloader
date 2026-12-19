@@ -117,6 +117,40 @@ object CookieStore {
         return "cookies: ${n.size} sent, signed-in session: ${if (hasSession(d, n.joinToString("; ") { "$it=1" })) "yes" else "NO"}"
     }
 
+    data class ImportResult(val imported: List<String>, val rejected: List<String>)
+
+    /**
+     * Imports a Netscape-format cookies.txt (exported from a browser where the user is signed in).
+     * Cookies are grouped per platform; a platform is only saved if the file holds a real signed-in
+     * session for it. Nothing is sent anywhere.
+     */
+    fun importNetscape(ctx: Context, text: String): ImportResult {
+        val groups = linkedMapOf<String, MutableList<String>>() // cookie domain -> lines
+        for (raw in text.lines()) {
+            var line = raw.trim()
+            if (line.isEmpty()) continue
+            if (line.startsWith("#HttpOnly_")) line = line.removePrefix("#HttpOnly_")
+            else if (line.startsWith("#")) continue
+            val f = line.split("\t")
+            if (f.size < 7) continue
+            val host = f[0].trimStart('.').lowercase()
+            val key = Platforms.detect("https://$host/")?.cookieDomain ?: registrable(host)
+            val exp = f[4].toLongOrNull()?.takeIf { it > 0 } ?: 2147483647L
+            groups.getOrPut(key) { mutableListOf() } +=
+                listOf(f[0], f[1], f[2], f[3], exp.toString(), f[5], f[6]).joinToString("\t")
+        }
+        val ok = mutableListOf<String>(); val bad = mutableListOf<String>()
+        for ((domain, lines) in groups) {
+            val header = lines.joinToString("; ") { it.split("\t")[5] + "=1" }
+            val label = Platforms.byDomain(domain)?.nameEn ?: domain
+            if (Platforms.byDomain(domain) != null && hasSession(domain, header)) {
+                File(dir(ctx), "$domain.txt").writeText("# Netscape HTTP Cookie File\n" + lines.joinToString("\n") + "\n")
+                ok += label
+            } else if (Platforms.byDomain(domain) != null) bad += label
+        }
+        return ImportResult(ok, bad)
+    }
+
     /** Removes cookie files that hold no real signed-in session (left over from older versions). */
     fun purgeAnonymous(ctx: Context) {
         dir(ctx).listFiles()?.forEach { f ->

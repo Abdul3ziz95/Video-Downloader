@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 sealed interface AnalyzeState {
@@ -120,6 +121,21 @@ class MainVM : ViewModel() {
         }
         if (CookieStore.save(ctx, req.domain, cookieHeader)) analyze(afterLogin = true)
         else state = AnalyzeState.Error(R.string.login_no_session)
+    }
+
+    /** Imports a cookies.txt chosen by the user, then retries the current link. */
+    fun importCookies(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val text = withContext(Dispatchers.IO) {
+                runCatching { ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }.getOrNull()
+            }
+            if (text == null) { state = AnalyzeState.Error(R.string.cookies_import_failed); return@launch }
+            val r = CookieStore.importNetscape(ctx, text)
+            if (r.imported.isEmpty()) {
+                state = AnalyzeState.Error(R.string.cookies_import_none, r.rejected.joinToString().ifBlank { null }, ErrorKind.INCOMPLETE)
+            } else if (url.isNotBlank()) analyze(afterLogin = true)
+            else state = AnalyzeState.Idle
+        }
     }
 
     fun clearSessions() {

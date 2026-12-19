@@ -116,3 +116,4 @@ class PlatformsTest {
         assertTrue(c.hasSession("vimeo.com", "anything=1"))
     }
 }
+

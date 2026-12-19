@@ -238,6 +238,17 @@ private fun LoginCard(vm: MainVM) {
                 Icons.AutoMirrored.Filled.Login,
                 { vm.startLogin() }, Modifier.fillMaxWidth(), height = 50.dp
             )
+            val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+            ) { uri -> if (uri != null) vm.importCookies(uri) }
+            OutlineButton(
+                stringResource(R.string.cookies_import), null,
+                { picker.launch(arrayOf("text/plain", "text/*", "application/octet-stream")) }, Modifier.fillMaxWidth()
+            )
+            Text(
+                stringResource(R.string.cookies_import_hint), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             OutlineButton(stringResource(R.string.not_now), null, { vm.dismissResult() }, Modifier.fillMaxWidth())
         }
     }
