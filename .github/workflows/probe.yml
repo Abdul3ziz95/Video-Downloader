@@ -1,0 +1,29 @@
+name: Probe link
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Link to test with yt-dlp"
+        required: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test link (no login, no cookies)
+        env:
+          URL: ${{ inputs.url }}
+        run: |
+          pip install -q -U yt-dlp 2>&1 | tail -1
+          echo "yt-dlp $(yt-dlp --version)"
+          yt-dlp --no-warnings --no-playlist -j "$URL" 2>&1 | python3 -c "
+          import sys,json
+          t=sys.stdin.read()
+          try:
+              j=json.loads(t.splitlines()[-1]); fs=j.get('formats',[])
+              print('PROBE_OK title=',j.get('title'),'dur=',j.get('duration'),'heights=',sorted({f.get('height') for f in fs if f.get('height')}))
+          except Exception: print('PROBE_FAIL', t[-400:])
+          "
+          mkdir -p out && yt-dlp --no-warnings --no-playlist -o 'out/%(id)s.%(ext)s' "$URL" 2>&1 | tail -2 || true
+          ls -la out | tail -3
