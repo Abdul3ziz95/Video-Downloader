@@ -172,4 +172,5 @@
     <string name="login_stalled">The page is not showing. Your phone\'s WebView (version %1$s) may be outdated, or the platform blocks sign-in inside apps. Update Android System WebView from Play, or skip sign-in and download public videos.</string>
     <string name="reload">Reload</string>
     <string name="login_skip">Skip</string>
+    <string name="err_bad_host">Could not reach this site. Make sure the link is correct and points to a video or supported file.</string>
 </resources>

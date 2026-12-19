@@ -200,10 +200,20 @@ object Engine {
         val json = try {
             runDump(url, null)
         } catch (e: EngineException) {
-            if (e.kind == ErrorKind.LOGIN && cookies != null) runDumpMapped(url, cookies) else throw e
+            if (e.kind == ErrorKind.LOGIN && cookies != null) runDumpMapped(url, cookies)
+            // "No address for hostname" while the phone IS online means the link itself is wrong.
+            else if (e.messageRes == R.string.err_offline && isOnline(context))
+                throw EngineException(R.string.err_bad_host, e.message, ErrorKind.GENERIC)
+            else throw e
         }
         parse(url, json)
     }
+
+    private fun isOnline(ctx: Context): Boolean = runCatching {
+        val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+        caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    }.getOrDefault(false)
 
     private fun runDumpMapped(url: String, cookies: File?): JSONObject = runDump(url, cookies)
 
