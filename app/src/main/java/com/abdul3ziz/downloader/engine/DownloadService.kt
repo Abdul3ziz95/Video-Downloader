@@ -104,6 +104,8 @@ class DownloadService : Service() {
                 addOption("--continue")
                 addOption("--socket-timeout", "30")
                 addOption("--retries", "5")
+                addOption("-N", "8") // parallel fragments: much faster HLS/DASH downloads
+                addOption("--buffer-size", "64K")
                 addOption("--windows-filenames")
                 cookies?.let { addOption("--cookies", it.absolutePath) }
                 addOption("-o", dir.absolutePath + "/%(title).80s.%(ext)s")
@@ -146,7 +148,7 @@ class DownloadService : Service() {
             val ref = FileStore.save(this, out)
             dao.complete(item.id, ref, out.name, out.length())
             dir.deleteRecursively()
-            notifyDone(item.title, true)
+            notifyDone(item.title, true, ref, out.name, out.length())
         } catch (e: Exception) {
             if (intentionalStop.contains(item.id)) return
             val ex = Engine.mapError(e.message ?: "")
@@ -197,7 +199,9 @@ class DownloadService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_download)
+            .setColor(0xFF1A8A9A.toInt())
+            .setLargeIcon(appIcon())
             .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             .setProgress(100, progress, progress == 0)
@@ -207,19 +211,51 @@ class DownloadService : Service() {
             .build()
     }
 
-    private suspend fun notifyDone(title: String, ok: Boolean) {
+    /** The launcher icon as a bitmap, shown on the left of the notification. */
+    private fun appIcon(): android.graphics.Bitmap? = runCatching {
+        val d = ContextCompat.getDrawable(this, R.mipmap.ic_launcher) ?: return null
+        val size = (64 * resources.displayMetrics.density).toInt()
+        val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        d.setBounds(0, 0, size, size); d.draw(c)
+        bmp
+    }.getOrNull()
+
+    private suspend fun notifyDone(title: String, ok: Boolean, ref: String? = null, fileName: String? = null, size: Long = 0) {
         if (!App.settings.flow.first().notifications) return
-        val n = NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(if (ok) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error)
+        val open = if (ok && ref != null) {
+            val uri = if (ref.startsWith("content://")) FileStore.toUri(ref)
+            else androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", File(ref))
+            val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, FileStore.mimeOf(fileName ?: ""))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            PendingIntent.getActivity(
+                this, (System.currentTimeMillis() % 100000).toInt(), view,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+        } else null
+        val fallback = PendingIntent.getActivity(
+            this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val sizeText = if (size > 0) android.text.format.Formatter.formatShortFileSize(this, size) else ""
+        val line = listOf(title, sizeText).filter { it.isNotBlank() }.joinToString(" · ")
+        val b = NotificationCompat.Builder(this, CHANNEL_DONE)
+            .setSmallIcon(if (ok) R.drawable.ic_stat_download else android.R.drawable.stat_notify_error)
+            .setColor(0xFF1A8A9A.toInt())
+            .setLargeIcon(appIcon())
             .setContentTitle(getString(if (ok) R.string.notif_done else R.string.notif_failed))
-            .setContentText(title)
+            .setContentText(line)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(line))
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(open ?: fallback)
             .setAutoCancel(true)
-            .build()
-        nm.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), n)
+        if (ok && open != null) b.addAction(0, getString(R.string.open), open)
+        nm.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), b.build())
     }
 
     companion object {
         const val CHANNEL = "downloads"
+        const val CHANNEL_DONE = "downloads_done"
         const val NOTIF_ID = 1001
         const val EXTRA_ID = "id"
         const val ACTION_PAUSE = "pause"
@@ -229,6 +265,9 @@ class DownloadService : Service() {
             val nm = ctx.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL, ctx.getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW)
+            )
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_DONE, ctx.getString(R.string.notif_channel_done), NotificationManager.IMPORTANCE_HIGH)
             )
         }
 

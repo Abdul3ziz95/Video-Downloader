@@ -164,4 +164,5 @@
     <string name="login_skip_note">تسجيل الدخول مطلوب لفيديوهات معينة فقط، ويمكنك تخطيه وتحميل الفيديوهات العامة.</string>
     <string name="login_crashed">تعذّر عرض صفحة تسجيل الدخول. أعد المحاولة، أو تخطَّ تسجيل الدخول وحمّل الفيديوهات العامة.</string>
     <string name="about_engines">التطبيق يعتمد على محرك yt-dlp وFFmpeg.</string>
+    <string name="notif_channel_done">اكتمال التحميل</string>
 </resources>

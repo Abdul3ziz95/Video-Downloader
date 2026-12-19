@@ -94,6 +94,13 @@ fun LoginScreen(req: LoginRequest, vm: MainVM) {
                 WebView(c).apply {
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
+                    @Suppress("DEPRECATION")
+                    settings.databaseEnabled = true
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    settings.javaScriptCanOpenWindowsAutomatically = true
+                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                    settings.userAgentString = LoginUa.forDomain(settings.userAgentString, req.domain)
                     CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webChromeClient = object : android.webkit.WebChromeClient() {
@@ -128,4 +135,17 @@ private fun collectCookies(w: WebView, req: LoginRequest): String {
         }
     }
     return map.entries.joinToString("; ") { "${it.key}=${it.value}" }
+}
+
+/** User-agent used for the sign-in page. */
+object LoginUa {
+    /**
+     * Some sites hide their login form when they see the "; wv" WebView marker. For those sites we
+     * present the same browser engine as a normal mobile browser. Google/YouTube are left untouched:
+     * they deliberately block sign-in inside embedded views and we do not try to get around that.
+     */
+    fun forDomain(ua: String, domain: String): String =
+        if (domain in setOf("tiktok.com", "instagram.com", "facebook.com", "x.com")) strip(ua) else ua
+
+    fun strip(ua: String) = ua.replace("; wv)", ")").replace(Regex("Version/\\d+\\.\\d+ "), "")
 }
