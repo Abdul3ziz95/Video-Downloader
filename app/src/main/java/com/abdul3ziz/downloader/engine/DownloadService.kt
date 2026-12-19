@@ -98,14 +98,14 @@ class DownloadService : Service() {
         try {
             Engine.init(this)
             val dir = workDir(item.id).apply { mkdirs() }
-            val req = YoutubeDLRequest(item.url).apply {
+            fun buildReq(cookies: File?) = YoutubeDLRequest(item.url).apply {
                 addOption("--no-playlist")
                 addOption("--no-warnings")
                 addOption("--continue")
                 addOption("--socket-timeout", "30")
                 addOption("--retries", "5")
                 addOption("--windows-filenames")
-                CookieStore.fileFor(this@DownloadService, item.url)?.let { addOption("--cookies", it.absolutePath) }
+                cookies?.let { addOption("--cookies", it.absolutePath) }
                 addOption("-o", dir.absolutePath + "/%(title).80s.%(ext)s")
                 if (item.audioOnly) {
                     addOption("-f", "ba/b")
@@ -118,15 +118,26 @@ class DownloadService : Service() {
                 }
             }
             var lastUpdate = 0L
-            YoutubeDL.getInstance().execute(req, procId(item.id)) { progress, eta, line ->
-                val now = System.currentTimeMillis()
-                if (now - lastUpdate < 500) return@execute
-                lastUpdate = now
-                val (done, total, speed) = parseLine(line)
-                scope.launch {
-                    dao.setProgress(item.id, progress.coerceAtLeast(0f), speed, eta, done, total)
-                    updateForeground(item.title, progress.toInt())
+            fun go(req: YoutubeDLRequest) {
+                YoutubeDL.getInstance().execute(req, procId(item.id)) { progress, eta, line ->
+                    val now = System.currentTimeMillis()
+                    if (now - lastUpdate < 500) return@execute
+                    lastUpdate = now
+                    val (done, total, speed) = parseLine(line)
+                    scope.launch {
+                        dao.setProgress(item.id, progress.coerceAtLeast(0f), speed, eta, done, total)
+                        updateForeground(item.title, progress.toInt())
+                    }
                 }
+            }
+            // Public videos first WITHOUT cookies; cookies only as a retry after a login error.
+            try {
+                go(buildReq(null))
+            } catch (e: Exception) {
+                val cookies = CookieStore.fileFor(this, item.url)
+                if (intentionalStop.contains(item.id) || cookies == null ||
+                    Engine.mapError(e.message ?: "").kind != ErrorKind.LOGIN) throw e
+                go(buildReq(cookies))
             }
             val out = dir.listFiles()
                 ?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
@@ -141,7 +152,7 @@ class DownloadService : Service() {
             val ex = Engine.mapError(e.message ?: "")
             val key = if (e is java.io.IOException && (e.message ?: "").contains("ENOSPC"))
                 "err_storage" else resName(ex.messageRes)
-            dao.setStatus(item.id, Status.FAILED, key)
+            dao.setStatus(item.id, Status.FAILED, key, ex.message)
             notifyDone(item.title, false)
         } finally {
             jobs.remove(item.id)

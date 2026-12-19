@@ -25,16 +25,24 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         resourceConfigurations += listOf("ar", "en")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // One APK per CPU type: each phone downloads only the native engine it needs.
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("arm64-v8a", "armeabi-v7a")
-            isUniversalApk = false
+    // Only 64-bit ARM (virtually every phone since 2017) keeps the APK as small as possible.
+    // -PtestAbi=x86_64 builds a single-ABI debug APK for the CI emulator test.
+    val testAbi = (project.findProperty("testAbi") as String?)
+    if (testAbi == null) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include("arm64-v8a")
+                isUniversalApk = false
+            }
         }
+    } else {
+        defaultConfig { ndk { abiFilters += testAbi } }
     }
 
     signingConfigs {
@@ -95,4 +103,10 @@ dependencies {
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.17.2")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:core-ktx:1.6.1")
+    androidTestImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
 }

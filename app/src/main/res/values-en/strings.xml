@@ -161,4 +161,7 @@
     <string name="p7_body">They are saved in Downloads ← VideoDownloader, and you can share or delete them whenever you like.</string>
     <string name="p8_title">Updates</string>
     <string name="p8_body">When you tap Update engine, the app contacts the update source to fetch the latest version, without sending any personal data.</string>
+    <string name="login_skip_note">Sign-in is only needed for certain videos. You can skip it and download public videos.</string>
+    <string name="login_crashed">The sign-in page could not be displayed. Try again, or skip sign-in and download public videos.</string>
+    <string name="about_engines">The app is powered by the yt-dlp and FFmpeg engines.</string>
 </resources>

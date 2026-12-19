@@ -161,4 +161,7 @@
     <string name="p7_body">تُحفظ في التنزيلات ← VideoDownloader، ويمكنك مشاركتها أو حذفها متى شئت.</string>
     <string name="p8_title">التحديثات</string>
     <string name="p8_body">عند ضغطك على تحديث المحرك، يتصل التطبيق بمصدر التحديثات لجلب أحدث إصدار، دون إرسال أي بيانات شخصية.</string>
+    <string name="login_skip_note">تسجيل الدخول مطلوب لفيديوهات معينة فقط، ويمكنك تخطيه وتحميل الفيديوهات العامة.</string>
+    <string name="login_crashed">تعذّر عرض صفحة تسجيل الدخول. أعد المحاولة، أو تخطَّ تسجيل الدخول وحمّل الفيديوهات العامة.</string>
+    <string name="about_engines">التطبيق يعتمد على محرك yt-dlp وFFmpeg.</string>
 </resources>

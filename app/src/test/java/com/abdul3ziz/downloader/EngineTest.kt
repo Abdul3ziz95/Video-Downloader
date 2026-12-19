@@ -32,3 +32,42 @@ class EngineTest {
         assertEquals("bv*[height<=720]+ba/b[height<=720]", Engine.selector(720))
     }
 }
+
+class EngineParseTest {
+    private fun parse(json: String) = Engine.parse("https://x.test/v", org.json.JSONObject(json))
+
+    @Test fun normalVideoFormats() {
+        val info = parse("""{"title":"t","formats":[
+          {"vcodec":"avc1","acodec":"none","height":720,"ext":"mp4","filesize":100},
+          {"vcodec":"avc1","acodec":"none","height":1080,"ext":"mp4","filesize":200},
+          {"vcodec":"none","acodec":"mp4a","ext":"m4a","filesize":50}]}""")
+        assertEquals(listOf(1080, 720), info.formats.map { it.height })
+        assertTrue(info.hasAudio)
+    }
+
+    @Test fun directLinkWithoutCodecsOrFormatsStillWorks() {
+        // Direct file links often have no "formats" list and no codec/height info.
+        val info = parse("""{"title":"clip","url":"https://x.test/a.mp4","ext":"mp4"}""")
+        assertEquals("clip", info.title)
+    }
+
+    @Test fun formatsWithMissingCodecAreNotRejected() {
+        val info = parse("""{"title":"t","formats":[{"url":"https://x.test/a.mp4","ext":"mp4"}]}""")
+        assertEquals("t", info.title)
+    }
+
+    @Test fun audioOnlyDirectLink() {
+        val info = parse("""{"title":"song","formats":[{"url":"https://x.test/a.mp3","ext":"mp3"}]}""")
+        assertTrue(info.hasAudio)
+    }
+
+    @Test fun loginErrorsAreClassified() {
+        val e = Engine.mapError("ERROR: [TikTok] 1: This video is private. Log in for access")
+        assertEquals(com.abdul3ziz.downloader.engine.ErrorKind.LOGIN, e.kind)
+    }
+
+    @Test fun publicFailureIsNotLogin() {
+        val e = Engine.mapError("ERROR: Unable to extract webpage video data; please report this issue")
+        assertEquals(com.abdul3ziz.downloader.engine.ErrorKind.UPDATE, e.kind)
+    }
+}

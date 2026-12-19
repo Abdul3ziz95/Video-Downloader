@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,6 +45,8 @@ import com.abdul3ziz.downloader.R
 fun LoginScreen(req: LoginRequest, vm: MainVM) {
     val cs = MaterialTheme.colorScheme
     var web by remember { mutableStateOf<WebView?>(null) }
+    var crashed by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf(0) }
 
     BackHandler {
         val w = web
@@ -71,6 +74,20 @@ fun LoginScreen(req: LoginRequest, vm: MainVM) {
                 modifier = Modifier.width(84.dp), height = 44.dp
             )
         }
+        if (progress in 1..99) androidx.compose.material3.LinearProgressIndicator(
+            progress = { progress / 100f }, modifier = Modifier.fillMaxWidth()
+        )
+        if (crashed) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(stringResource(R.string.login_crashed), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                GradientButton(stringResource(R.string.retry), null, onClick = { crashed = false })
+            }
+            return@Column
+        }
         AndroidView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             factory = { c ->
@@ -79,12 +96,22 @@ fun LoginScreen(req: LoginRequest, vm: MainVM) {
                     settings.domStorageEnabled = true
                     CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    webViewClient = WebViewClient()
+                    webChromeClient = object : android.webkit.WebChromeClient() {
+                        override fun onProgressChanged(view: WebView?, newProgress: Int) { progress = newProgress }
+                    }
+                    webViewClient = object : WebViewClient() {
+                        // If the renderer dies (memory/crash) Android would kill the whole app unless we handle it.
+                        override fun onRenderProcessGone(view: WebView?, detail: android.webkit.RenderProcessGoneDetail?): Boolean {
+                            web = null
+                            crashed = true
+                            return true
+                        }
+                    }
                     loadUrl(req.startUrl)
                     web = this
                 }
             },
-            onRelease = { it.destroy() }
+            onRelease = { runCatching { it.destroy() } }
         )
     }
 }

@@ -133,6 +133,11 @@ fun AboutScreen(onBack: () -> Unit) {
             }
 
             Text(
+                stringResource(R.string.about_engines), style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurface, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+            )
+            Text(
                 stringResource(R.string.about_notice), style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)

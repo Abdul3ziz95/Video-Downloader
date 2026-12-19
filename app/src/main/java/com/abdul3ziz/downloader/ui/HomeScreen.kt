@@ -225,6 +225,10 @@ private fun LoginCard(vm: MainVM) {
                         stringResource(R.string.login_optional), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Text(
+                        stringResource(R.string.login_skip_note), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
             GradientButton(

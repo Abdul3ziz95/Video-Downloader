@@ -39,6 +39,8 @@ data class DownloadEntity(
     val downloadedBytes: Long = 0,
     val totalBytes: Long = 0,
     val errorKey: String? = null,
+    /** Technical detail of the last failure (yt-dlp's ERROR line). Added in DB v2. */
+    val errorDetail: String? = null,
     /** content:// Uri (API 29+) or absolute path of the final file. */
     @ColumnInfo(name = "output_uri") val outputUri: String? = null,
     val fileName: String? = null,
@@ -62,8 +64,8 @@ interface DownloadDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: DownloadEntity): Long
 
-    @Query("UPDATE downloads SET status = :status, errorKey = :error WHERE id = :id")
-    suspend fun setStatus(id: Long, status: String, error: String? = null)
+    @Query("UPDATE downloads SET status = :status, errorKey = :error, errorDetail = :detail WHERE id = :id")
+    suspend fun setStatus(id: Long, status: String, error: String? = null, detail: String? = null)
 
     @Query(
         "UPDATE downloads SET progress = :p, speedText = :speed, etaSeconds = :eta, " +
@@ -73,7 +75,7 @@ interface DownloadDao {
 
     @Query(
         "UPDATE downloads SET status = 'COMPLETED', progress = 100, output_uri = :uri, " +
-            "fileName = :name, totalBytes = :size, downloadedBytes = :size, errorKey = NULL WHERE id = :id"
+            "fileName = :name, totalBytes = :size, downloadedBytes = :size, errorKey = NULL, errorDetail = NULL WHERE id = :id"
     )
     suspend fun complete(id: Long, uri: String, name: String, size: Long)
 
@@ -88,7 +90,16 @@ interface DownloadDao {
     suspend fun clearFinished()
 }
 
-@Database(entities = [DownloadEntity::class], version = 1, exportSchema = false)
+@Database(entities = [DownloadEntity::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun downloads(): DownloadDao
+
+    companion object {
+        /** Keeps the user's download history when upgrading from v1. */
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE downloads ADD COLUMN errorDetail TEXT")
+            }
+        }
+    }
 }

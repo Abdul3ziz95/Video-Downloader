@@ -82,6 +82,13 @@ fun DownloadRow(d: DownloadEntity, vm: MainVM) {
                         } + " · " + d.platform,
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (d.status == Status.FAILED && !d.errorDetail.isNullOrBlank()) {
+                        Text(
+                            d.errorDetail, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                        )
+                    }
                 }
             }
             if (d.status == Status.RUNNING || d.status == Status.PAUSED) {

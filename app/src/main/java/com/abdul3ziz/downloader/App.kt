@@ -14,11 +14,13 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        db = Room.databaseBuilder(this, AppDatabase::class.java, "downloads.db").build()
+        db = Room.databaseBuilder(this, AppDatabase::class.java, "downloads.db")
+            .addMigrations(AppDatabase.MIGRATION_1_2).build()
         settings = SettingsStore(this)
         DownloadService.createChannel(this)
         // Restore state after process death: anything left RUNNING was interrupted.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { com.abdul3ziz.downloader.engine.CookieStore.purgeAnonymous(this@App) }
             db.downloads().markInterruptedAsPaused()
         }
     }

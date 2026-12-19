@@ -67,7 +67,7 @@ object CookieStore {
     }.getOrNull()
 
     fun loginUrl(url: String): String = when (val d = domainOf(url)) {
-        "tiktok.com" -> "https://www.tiktok.com/login"
+        "tiktok.com" -> "https://www.tiktok.com/login/phone-or-email/email"
         "instagram.com" -> "https://www.instagram.com/accounts/login/"
         "facebook.com" -> "https://m.facebook.com/login/"
         "x.com" -> "https://x.com/i/flow/login"
@@ -124,6 +124,15 @@ object CookieStore {
         return "cookies: ${n.size} sent, signed-in session: ${if (hasSession(d, n.joinToString("; ") { "$it=1" })) "yes" else "NO"}"
     }
 
+    /** Removes cookie files that hold no real signed-in session (left over from older versions). */
+    fun purgeAnonymous(ctx: Context) {
+        dir(ctx).listFiles()?.forEach { f ->
+            val names = f.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+                .mapNotNull { it.split("\t").getOrNull(5) }.joinToString("; ") { "$it=1" }
+            if (!hasSession(f.nameWithoutExtension, names)) f.delete()
+        }
+    }
+
     fun clearAll(ctx: Context) {
         dir(ctx).listFiles()?.forEach { it.delete() }
     }
@@ -176,33 +185,51 @@ object Engine {
     suspend fun analyze(context: Context, url: String): MediaInfo = withContext(Dispatchers.IO) {
         if (!isValidUrl(url)) throw EngineException(R.string.err_invalid_url)
         init(context)
+        val cookies = CookieStore.fileFor(context, url)
         val json = try {
-            val req = YoutubeDLRequest(url).apply {
-                addOption("--dump-single-json")
-                addOption("--no-playlist")
-                addOption("--no-warnings")
-                addOption("--socket-timeout", "20")
-                CookieStore.fileFor(context, url)?.let { addOption("--cookies", it.absolutePath) }
-            }
-            val resp = YoutubeDL.getInstance().execute(req)
-            JSONObject(resp.out)
-        } catch (e: YoutubeDLException) {
-            throw mapError(e.message ?: "")
-        } catch (e: Exception) {
-            throw mapError(e.message ?: "")
+            runDump(url, null)
+        } catch (e: EngineException) {
+            if (e.kind == ErrorKind.LOGIN && cookies != null) runDumpMapped(url, cookies) else throw e
         }
         parse(url, json)
     }
 
-    private fun parse(url: String, j: JSONObject): MediaInfo {
-        val arr = j.optJSONArray("formats") ?: throw EngineException(R.string.err_no_formats)
+    private fun runDumpMapped(url: String, cookies: File?): JSONObject = runDump(url, cookies)
+
+    /** Public videos are always tried WITHOUT cookies first; cookies are only a retry for login errors. */
+    private fun runDump(url: String, cookies: File?): JSONObject = try {
+        val req = YoutubeDLRequest(url).apply {
+            addOption("--dump-single-json")
+            addOption("--no-playlist")
+            addOption("--no-warnings")
+            addOption("--socket-timeout", "20")
+            cookies?.let { addOption("--cookies", it.absolutePath) }
+        }
+        JSONObject(YoutubeDL.getInstance().execute(req).out)
+    } catch (e: EngineException) {
+        throw e
+    } catch (e: Exception) {
+        throw mapError(e.message ?: "")
+    }
+
+    internal fun parse(url: String, j: JSONObject): MediaInfo {
+        val arr = j.optJSONArray("formats") ?: org.json.JSONArray().also {
+            // Direct links may report no format list; treat the top-level object as one format.
+            if (j.optString("url", "").isNotBlank()) it.put(j)
+        }
+        var unknownVideo = false
         val byHeight = sortedMapOf<Int, FormatOption>(compareByDescending { it })
         var audioBytes = 0L
         var hasAudio = false
         for (i in 0 until arr.length()) {
             val f = arr.getJSONObject(i)
-            val vcodec = f.optString("vcodec", "none")
-            val acodec = f.optString("acodec", "none")
+            val rawV = f.optString("vcodec", "")
+            val rawA = f.optString("acodec", "")
+            val extn = f.optString("ext", "").lowercase()
+            val audioExt = extn in setOf("mp3", "m4a", "aac", "opus", "ogg", "wav", "flac")
+            // Missing codec info (common for direct links): guess from the extension.
+            val vcodec = if (rawV.isNotBlank() && rawV != "null") rawV else if (audioExt) "none" else "unknown"
+            val acodec = if (rawA.isNotBlank() && rawA != "null") rawA else if (vcodec == "none") "unknown" else "none"
             val size = f.optLong("filesize", 0).takeIf { it > 0 } ?: f.optLong("filesize_approx", 0)
             // Skip DRM-flagged formats: we never try to bypass protection.
             if (f.optBoolean("has_drm", false)) continue
@@ -211,6 +238,7 @@ object Engine {
                 if (vcodec == "none" && size > audioBytes) audioBytes = size
             }
             val height = f.optInt("height", 0)
+            if (vcodec != "none" && height <= 0) unknownVideo = true
             if (vcodec != "none" && height > 0) {
                 val cur = byHeight[height]
                 val fps = f.optInt("fps", 0)
@@ -221,7 +249,7 @@ object Engine {
                 )
             }
         }
-        if (byHeight.isEmpty() && !hasAudio) throw EngineException(R.string.err_no_formats)
+        if (byHeight.isEmpty() && !hasAudio && !unknownVideo) throw EngineException(R.string.err_no_formats)
         val upload = j.optString("upload_date", "").takeIf { it.length == 8 }
             ?.let { "${it.substring(0, 4)}-${it.substring(4, 6)}-${it.substring(6)}" }
         val tags = linkedSetOf<String>()
