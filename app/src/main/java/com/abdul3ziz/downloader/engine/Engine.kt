@@ -34,7 +34,10 @@ data class MediaInfo(
     val formats: List<FormatOption>,
     val hasAudio: Boolean,
     val audioBytes: Long,
-    val tags: List<String> = emptyList()
+    val tags: List<String> = emptyList(),
+    /** Direct progressive stream (video+audio) used only for the in-app preview; null if none. */
+    val previewUrl: String? = null,
+    val previewHeaders: Map<String, String> = emptyMap()
 )
 
 enum class ErrorKind { GENERIC, LOGIN, UPDATE, NOT_ALLOWED, EXPIRED, INCOMPLETE }
@@ -279,6 +282,25 @@ object Engine {
         }
         Regex("#([\\p{L}\\p{N}_]+)").findAll(j.optString("description", "") + " " + j.optString("title", ""))
             .forEach { tags += it.groupValues[1] }
+        // Pick a progressive (non-HLS/DASH) format that has both video and audio, preferring <=720p.
+        var previewUrl: String? = null
+        var previewHeaders: Map<String, String> = emptyMap()
+        var bestH = -1
+        for (i in 0 until arr.length()) {
+            val f = arr.getJSONObject(i)
+            val u = f.optString("url", "")
+            val proto = f.optString("protocol", "https")
+            val v = f.optString("vcodec", ""); val a = f.optString("acodec", "")
+            if (u.isBlank() || !proto.startsWith("http") || proto.contains("m3u8") || proto.contains("dash")) continue
+            if (f.optBoolean("has_drm", false) || v == "none" || a == "none") continue
+            val h = f.optInt("height", 0)
+            val score = if (h in 1..720) h else if (h > 720) 1 else 0
+            if (score > bestH) {
+                bestH = score; previewUrl = u
+                val hs = f.optJSONObject("http_headers")
+                previewHeaders = hs?.keys()?.asSequence()?.associateWith { hs.optString(it) } ?: emptyMap()
+            }
+        }
         return MediaInfo(
             url = url,
             title = j.optString("title", url),
@@ -290,7 +312,8 @@ object Engine {
             formats = byHeight.values.toList(),
             hasAudio = hasAudio,
             audioBytes = audioBytes,
-            tags = tags.filter { it.isNotBlank() }.take(8)
+            tags = tags.filter { it.isNotBlank() }.take(8),
+            previewUrl = previewUrl, previewHeaders = previewHeaders
         )
     }
 

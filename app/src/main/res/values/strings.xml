@@ -173,4 +173,5 @@
     <string name="reload">إعادة التحميل</string>
     <string name="login_skip">تخطي</string>
     <string name="err_bad_host">تعذّر الوصول إلى هذا الموقع. تأكد أن الرابط صحيح ويخص فيديو أو ملفاً مدعوماً.</string>
+    <string name="play">تشغيل</string>
 </resources>

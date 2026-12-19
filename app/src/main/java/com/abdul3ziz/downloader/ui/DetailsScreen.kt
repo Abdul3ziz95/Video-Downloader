@@ -2,6 +2,7 @@ package com.abdul3ziz.downloader.ui
 
 import android.text.format.Formatter
 import android.widget.Toast
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -104,7 +105,12 @@ fun DetailsScreen(info: MediaInfo, vm: MainVM) {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Preview
+            var playing by remember(info) { mutableStateOf(false) }
             Box(Modifier.fillMaxWidth().height(220.dp).shadow(6.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(cs.surfaceContainer)) {
+                if (playing && info.previewUrl != null) {
+                    VideoPlayer(info.previewUrl, info.previewHeaders, Modifier.fillMaxSize())
+                    return@Box
+                }
                 if (info.thumbnail != null) {
                     AsyncImage(info.thumbnail, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 }
@@ -113,6 +119,13 @@ fun DetailsScreen(info: MediaInfo, vm: MainVM) {
                         Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))
                     )
                 )
+                if (info.previewUrl != null) {
+                    Box(
+                        Modifier.align(Alignment.Center).size(64.dp).clip(CircleShape)
+                            .background(Color(0xB3000000)).clickable { playing = true },
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Filled.PlayArrow, stringResource(R.string.play), tint = Color.White, modifier = Modifier.size(36.dp)) }
+                }
                 if (info.durationSeconds > 0) {
                     Text(
                         fmtDuration(info.durationSeconds),

@@ -113,7 +113,7 @@ fun fmtDuration(s: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }
 
-private fun uriFor(ctx: Context, d: DownloadEntity) = d.outputUri?.let {
+internal fun uriFor(ctx: Context, d: DownloadEntity) = d.outputUri?.let {
     if (it.startsWith("content://")) FileStore.toUri(it)
     else FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", File(it))
 }

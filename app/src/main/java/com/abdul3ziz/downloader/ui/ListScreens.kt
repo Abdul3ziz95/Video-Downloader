@@ -148,6 +148,8 @@ fun FilesScreen(vm: MainVM) {
     var sortBySize by remember { mutableStateOf(false) }
     var filter by remember { mutableIntStateOf(0) } // 0 all, 1 video, 2 audio
     var renaming by remember { mutableStateOf<DownloadEntity?>(null) }
+    var playingUri by remember { mutableStateOf<String?>(null) }
+    playingUri?.let { PlayerDialog(it) { playingUri = null } }
     var deleting by remember { mutableStateOf<DownloadEntity?>(null) }
 
     val files = all.filter { it.status == Status.COMPLETED && it.outputUri != null }
@@ -184,7 +186,7 @@ fun FilesScreen(vm: MainVM) {
                             }
                         }
                         Row {
-                            IconButton({ openFile(ctx, f) }) { Icon(Icons.Filled.PlayArrow, stringResource(R.string.open), tint = cs.primary) }
+                            IconButton({ playingUri = uriFor(ctx, f)?.toString() }) { Icon(Icons.Filled.PlayArrow, stringResource(R.string.open), tint = cs.primary) }
                             IconButton({ shareFile(ctx, f) }) { Icon(Icons.Filled.Share, stringResource(R.string.share), tint = cs.primary) }
                             IconButton({ renaming = f }) { Icon(Icons.Filled.Edit, stringResource(R.string.rename), tint = cs.primary) }
                             IconButton({
