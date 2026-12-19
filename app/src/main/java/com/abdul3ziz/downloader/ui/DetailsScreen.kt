@@ -85,6 +85,10 @@ fun DetailsScreen(info: MediaInfo, vm: MainVM) {
     var vfmt by remember(info) { mutableStateOf(settings.videoFormat) }
     var afmt by remember(info) { mutableStateOf(settings.audioFormat) }
     val started = stringResource(R.string.download_started)
+    var trim by remember(info) { mutableStateOf(false) }
+    var tStart by remember(info) { mutableStateOf("0:00") }
+    var tEnd by remember(info) { mutableStateOf("") }
+    val trimOk = !trim || com.abdul3ziz.downloader.engine.Engine.validSection(tStart, tEnd)
 
     Column(Modifier.fillMaxSize()) {
         // Top bar
@@ -196,15 +200,35 @@ fun DetailsScreen(info: MediaInfo, vm: MainVM) {
                 SegmentRow(listOf("mp3", "m4a", "opus", "wav", "flac").map { it to it.uppercase() }, afmt) { afmt = it }
                 Note(stringResource(R.string.reencode_note))
             }
+            SectionTitle(stringResource(R.string.trim_title))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Switch(trim, { trim = it; if (it && tEnd.isBlank()) tEnd = fmtDuration(info.durationSeconds.coerceAtLeast(1)) })
+                Spacer(Modifier.width(10.dp))
+                Text(stringResource(R.string.trim_hint), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
+            if (trim) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    androidx.compose.material3.OutlinedTextField(
+                        tStart, { tStart = it.filter { c -> c.isDigit() || c == ':' } }, Modifier.weight(1f), singleLine = true,
+                        label = { Text(stringResource(R.string.trim_start)) }
+                    )
+                    androidx.compose.material3.OutlinedTextField(
+                        tEnd, { tEnd = it.filter { c -> c.isDigit() || c == ':' } }, Modifier.weight(1f), singleLine = true,
+                        label = { Text(stringResource(R.string.trim_end)) }
+                    )
+                }
+                if (!trimOk) Text(stringResource(R.string.trim_invalid), style = MaterialTheme.typography.bodySmall, color = cs.error)
+            }
             Spacer(Modifier.height(4.dp))
         }
 
         GradientButton(
             text = stringResource(R.string.save), icon = Icons.Filled.Download,
             onClick = {
-                vm.startDownload(info, height, audioOnly, if (audioOnly) afmt else vfmt)
+                vm.startDownload(info, height, audioOnly, if (audioOnly) afmt else vfmt, if (trim) tStart.trim() to tEnd.trim() else null)
                 Toast.makeText(ctx, started, Toast.LENGTH_SHORT).show()
             },
+            enabled = trimOk,
             modifier = Modifier.fillMaxWidth().padding(16.dp)
         )
     }

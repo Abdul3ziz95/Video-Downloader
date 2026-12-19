@@ -117,3 +117,21 @@ class PlatformsTest {
     }
 }
 
+
+class PlaylistAndSectionTest {
+    @Test fun playlistUrls() {
+        assertTrue(Engine.isPlaylistUrl("https://www.youtube.com/playlist?list=PL123"))
+        assertTrue(Engine.isPlaylistUrl("https://soundcloud.com/a/sets/b"))
+        assertFalse(Engine.isPlaylistUrl("https://www.youtube.com/watch?v=abc&list=PL123"))
+        assertFalse(Engine.isPlaylistUrl("https://vt.tiktok.com/ZSG4JKgqe/"))
+    }
+
+    @Test fun sections() {
+        assertTrue(Engine.validSection("0:10", "0:30"))
+        assertTrue(Engine.validSection("0:00", "1:02:03"))
+        assertFalse(Engine.validSection("0:30", "0:10"))
+        assertFalse(Engine.validSection("", "0:10"))
+        assertFalse(Engine.validSection("a", "0:10"))
+        assertFalse(Engine.validSection("0:10", "0:10"))
+    }
+}

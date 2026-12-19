@@ -51,7 +51,7 @@ fun AppRoot(vm: MainVM) {
     val state = vm.state
     val login = vm.loginRequest
     var sub by rememberSaveable { mutableIntStateOf(0) } // 0 none, 1 about, 2 privacy
-    val fullScreen = login != null || state is AnalyzeState.Result || sub != 0
+    val fullScreen = login != null || state is AnalyzeState.Result || state is AnalyzeState.Playlist || sub != 0
 
     // A shared link or an analysis error must always be visible: go to Home.
     LaunchedEffect(state) {
@@ -68,6 +68,7 @@ fun AppRoot(vm: MainVM) {
                 sub == 2 -> PrivacyScreen { sub = 0 }
                 login != null -> LoginScreen(login, vm)
                 state is AnalyzeState.Result -> DetailsScreen(state.info, vm)
+                state is AnalyzeState.Playlist -> PlaylistScreen(state.info, vm)
                 else -> when (Tab.entries[tab]) {
                     Tab.Home -> HomeScreen(vm, openFiles = { tab = 2 }, openHistory = { tab = 1 })
                     Tab.Downloads -> DownloadsScreen(vm)

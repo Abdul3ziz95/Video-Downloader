@@ -15,7 +15,7 @@ class App : Application() {
         super.onCreate()
         instance = this
         db = Room.databaseBuilder(this, AppDatabase::class.java, "downloads.db")
-            .addMigrations(AppDatabase.MIGRATION_1_2).build()
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3).build()
         settings = SettingsStore(this)
         DownloadService.createChannel(this)
         // Restore state after process death: anything left RUNNING was interrupted.

@@ -174,4 +174,20 @@
     <string name="login_skip">Skip</string>
     <string name="err_bad_host">Could not reach this site. Make sure the link is correct and points to a video or supported file.</string>
     <string name="play">Play</string>
+    <string name="embed_meta">Embed cover art and info in the file</string>
+    <string name="embed_meta_hint">Cover and title inside the file (MP4/MKV/MP3/M4A).</string>
+    <string name="subtitles_title">Subtitles</string>
+    <string name="sub_off">Off</string>
+    <string name="sub_ar">Arabic</string>
+    <string name="sub_en">English</string>
+    <string name="sub_both">Both</string>
+    <string name="subtitles_hint">Embedded in the video when the site provides them (official subtitles only).</string>
+    <string name="trim_title">Cut a part of the video</string>
+    <string name="trim_hint">Download only a section (e.g. 0:30 to 1:10)</string>
+    <string name="trim_start">From</string>
+    <string name="trim_end">To</string>
+    <string name="trim_invalid">Enter valid times (e.g. 1:30) with the end after the start.</string>
+    <string name="playlist_count">Playlist: %1$d items</string>
+    <string name="select_all">Select all</string>
+    <string name="save_n">Save (%1$d)</string>
 </resources>

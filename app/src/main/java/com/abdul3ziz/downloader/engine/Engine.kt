@@ -40,6 +40,9 @@ data class MediaInfo(
     val previewHeaders: Map<String, String> = emptyMap()
 )
 
+data class PlaylistEntry(val url: String, val title: String, val durationSeconds: Long)
+data class PlaylistInfo(val url: String, val title: String, val platform: String, val entries: List<PlaylistEntry>)
+
 enum class ErrorKind { GENERIC, LOGIN, UPDATE, NOT_ALLOWED, EXPIRED, INCOMPLETE }
 
 class EngineException(
@@ -185,6 +188,44 @@ object Engine {
         } catch (e: Exception) {
             throw EngineException(R.string.err_update, e.message)
         }
+    }
+
+    /** Only links that are explicitly a playlist/set/album page; a video link with &list= stays a single video. */
+    fun isPlaylistUrl(raw: String): Boolean = runCatching {
+        val u = URI(raw.trim()); val p = (u.path ?: "").lowercase(); val h = (u.host ?: "").lowercase()
+        (h.endsWith("youtube.com") && p.startsWith("/playlist")) ||
+            p.contains("/sets/") || p.contains("/showcase/") || p.contains("/album/") || p.contains("/playlist/")
+    }.getOrDefault(false)
+
+    private val timeRe = Regex("^\\d{1,2}(:\\d{1,2}){0,2}$")
+    fun validTime(t: String) = timeRe.matches(t.trim())
+    private fun toSeconds(t: String) = t.trim().split(":").fold(0L) { a, x -> a * 60 + x.toLong() }
+    /** True if both are valid times and end is after start. */
+    fun validSection(start: String, end: String) =
+        validTime(start) && validTime(end) && toSeconds(end) > toSeconds(start)
+
+    suspend fun analyzePlaylist(context: Context, url: String): PlaylistInfo = withContext(Dispatchers.IO) {
+        ensureFresh(context)
+        val j = try {
+            val req = YoutubeDLRequest(url).apply {
+                addOption("--flat-playlist"); addOption("--dump-single-json"); addOption("--yes-playlist")
+                addOption("--no-warnings"); addOption("--socket-timeout", "20")
+            }
+            JSONObject(YoutubeDL.getInstance().execute(req).out)
+        } catch (e: Exception) { throw mapError(e.message ?: "") }
+        val arr = j.optJSONArray("entries") ?: throw EngineException(R.string.err_no_formats)
+        val out = ArrayList<PlaylistEntry>()
+        for (i in 0 until minOf(arr.length(), 200)) {
+            val e = arr.optJSONObject(i) ?: continue
+            var u = e.optString("url", "").ifBlank { e.optString("webpage_url", "") }
+            val id = e.optString("id", "")
+            if (!u.startsWith("http") && id.isNotBlank() && e.optString("ie_key", "").contains("Youtube", true))
+                u = "https://www.youtube.com/watch?v=$id"
+            if (!u.startsWith("http")) continue
+            out += PlaylistEntry(u, e.optString("title", u), e.optLong("duration", 0))
+        }
+        if (out.isEmpty()) throw EngineException(R.string.err_no_formats)
+        PlaylistInfo(url, j.optString("title", url), j.optString("extractor_key", ""), out)
     }
 
     fun isValidUrl(raw: String): Boolean = runCatching {

@@ -98,6 +98,9 @@ class DownloadService : Service() {
         try {
             Engine.ensureFresh(this)
             val dir = workDir(item.id).apply { mkdirs() }
+            val st = App.settings.flow.first()
+            val sec = runCatching { org.json.JSONObject(item.extra ?: "{}") }.getOrNull()
+            val secS = sec?.optString("s", "").orEmpty(); val secE = sec?.optString("e", "").orEmpty()
             fun buildReq(cookies: File?) = YoutubeDLRequest(item.url).apply {
                 addOption("--no-playlist")
                 addOption("--no-warnings")
@@ -108,6 +111,19 @@ class DownloadService : Service() {
                 addOption("--buffer-size", "64K")
                 addOption("--windows-filenames")
                 cookies?.let { addOption("--cookies", it.absolutePath) }
+                if (Engine.validSection(secS, secE)) addOption("--download-sections", "*$secS-$secE")
+                if (st.embedMeta) {
+                    addOption("--embed-metadata")
+                    // Cover art can only be embedded in these containers.
+                    if (item.container in setOf("mp4", "mkv", "mp3", "m4a", "opus", "flac")) {
+                        addOption("--embed-thumbnail"); addOption("--convert-thumbnails", "jpg")
+                    }
+                }
+                if (st.subLang.isNotBlank() && !item.audioOnly) {
+                    addOption("--write-subs")
+                    addOption("--sub-langs", st.subLang.split(",").joinToString(",") { "$it.*" })
+                    addOption("--embed-subs")
+                }
                 addOption("-o", dir.absolutePath + "/%(title).80s.%(ext)s")
                 if (item.audioOnly) {
                     addOption("-f", "ba/b")

@@ -19,7 +19,9 @@ data class Settings(
     val videoFormat: String = "mp4",      // mp4 | mkv | webm
     val audioFormat: String = "mp3",      // mp3 | m4a | opus | wav | flac
     val concurrent: Int = 2,
-    val notifications: Boolean = true
+    val notifications: Boolean = true,
+    val embedMeta: Boolean = true,        // cover art + title/artist inside the file
+    val subLang: String = ""             // "" off | ar | en | ar,en
 )
 
 class SettingsStore(private val context: Context) {
@@ -31,6 +33,8 @@ class SettingsStore(private val context: Context) {
         val afmt = stringPreferencesKey("afmt")
         val conc = intPreferencesKey("conc")
         val notif = booleanPreferencesKey("notif")
+        val embed = booleanPreferencesKey("embed")
+        val subs = stringPreferencesKey("subs")
     }
 
     val flow: Flow<Settings> = context.dataStore.data.map { it.toSettings() }
@@ -42,7 +46,9 @@ class SettingsStore(private val context: Context) {
         videoFormat = this[K.vfmt] ?: "mp4",
         audioFormat = this[K.afmt] ?: "mp3",
         concurrent = this[K.conc] ?: 2,
-        notifications = this[K.notif] ?: true
+        notifications = this[K.notif] ?: true,
+        embedMeta = this[K.embed] ?: true,
+        subLang = this[K.subs] ?: ""
     )
 
     suspend fun setLanguage(v: String) = context.dataStore.edit { it[K.lang] = v }
@@ -52,4 +58,6 @@ class SettingsStore(private val context: Context) {
     suspend fun setAudioFormat(v: String) = context.dataStore.edit { it[K.afmt] = v }
     suspend fun setConcurrent(v: Int) = context.dataStore.edit { it[K.conc] = v.coerceIn(1, 4) }
     suspend fun setNotifications(v: Boolean) = context.dataStore.edit { it[K.notif] = v }
+    suspend fun setEmbedMeta(v: Boolean) = context.dataStore.edit { it[K.embed] = v }
+    suspend fun setSubLang(v: String) = context.dataStore.edit { it[K.subs] = v }
 }

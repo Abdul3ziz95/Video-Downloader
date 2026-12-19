@@ -67,4 +67,35 @@ class DownloadFlowTest {
         if (status != Status.COMPLETED) throw AssertionError("DOWNLOAD FAILED status=$status detail=${row.errorDetail} key=${row.errorKey} engine=${Engine.version(app)}")
         if (row.totalBytes <= 0) throw AssertionError("EMPTY FILE")
     }
+
+    /** Section cut + embedded metadata must still complete (they add yt-dlp/ffmpeg steps). */
+    @Test fun sectionAndMetadataDownloadCompletes() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<App>()
+        App.settings.setEmbedMeta(true)
+        Engine.init(app)
+        var used: String? = null; var info: com.abdul3ziz.downloader.engine.MediaInfo? = null
+        for (u in urls) { try { info = Engine.analyze(app, u); used = u; break } catch (_: Throwable) {} }
+        if (info == null || used == null) throw AssertionError("ANALYZE FAILED (section test)")
+        val dao = App.db.downloads()
+        val id = dao.insert(
+            DownloadEntity(
+                url = used, title = info.title, platform = info.platform, thumbnail = null,
+                formatSelector = Engine.selector(0), audioOnly = false, container = "mp4",
+                extra = """{"s":"0:00","e":"0:03"}"""
+            )
+        )
+        val scenario = androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java)
+        DownloadService.kick(app)
+        var status = ""
+        val end = System.currentTimeMillis() + 240_000
+        while (System.currentTimeMillis() < end) {
+            status = dao.get(id)?.status ?: ""
+            if (status == Status.COMPLETED || status == Status.FAILED) break
+            Thread.sleep(1000)
+        }
+        scenario.close()
+        val row = dao.get(id)!!
+        if (status != Status.COMPLETED) throw AssertionError("SECTION DOWNLOAD FAILED status=$status detail=${row.errorDetail}")
+        android.util.Log.i("E2E", "section download ok bytes=${row.totalBytes}")
+    }
 }

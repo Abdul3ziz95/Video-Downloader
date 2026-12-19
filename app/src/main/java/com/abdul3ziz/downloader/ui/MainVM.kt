@@ -30,6 +30,7 @@ sealed interface AnalyzeState {
     data class Loading(val updatingEngine: Boolean = false, val afterLogin: Boolean = false) : AnalyzeState
     data class Error(val res: Int, val detail: String? = null, val kind: ErrorKind = ErrorKind.GENERIC) : AnalyzeState
     data class Result(val info: MediaInfo) : AnalyzeState
+    data class Playlist(val info: com.abdul3ziz.downloader.engine.PlaylistInfo) : AnalyzeState
 }
 
 sealed interface EngineUi {
@@ -70,7 +71,8 @@ class MainVM : ViewModel() {
         state = AnalyzeState.Loading(afterLogin = afterLogin)
         viewModelScope.launch {
             state = try {
-                AnalyzeState.Result(Engine.analyze(ctx, link))
+                if (Engine.isPlaylistUrl(link)) AnalyzeState.Playlist(Engine.analyzePlaylist(ctx, link))
+                else AnalyzeState.Result(Engine.analyze(ctx, link))
             } catch (e: EngineException) {
                 classify(link, e, afterLogin)
             } catch (e: Exception) {
@@ -131,13 +133,14 @@ class MainVM : ViewModel() {
     fun dismissResult() { state = AnalyzeState.Idle }
 
     /** maxHeight: 0 = best available. */
-    fun startDownload(info: MediaInfo, maxHeight: Int, audioOnly: Boolean, container: String) {
+    fun startDownload(info: MediaInfo, maxHeight: Int, audioOnly: Boolean, container: String, section: Pair<String, String>? = null) {
         viewModelScope.launch {
             dao.insert(
                 DownloadEntity(
                     url = info.url, title = info.title, platform = info.platform,
                     thumbnail = info.thumbnail, formatSelector = Engine.selector(maxHeight),
-                    audioOnly = audioOnly, container = container
+                    audioOnly = audioOnly, container = container,
+                    extra = section?.let { org.json.JSONObject().put("s", it.first).put("e", it.second).toString() }
                 )
             )
             DownloadService.kick(ctx)
@@ -145,6 +148,27 @@ class MainVM : ViewModel() {
             url = ""
         }
     }
+
+    /** Queues the chosen playlist entries with one quality/format. maxHeight 0 = best. */
+    fun startPlaylist(info: com.abdul3ziz.downloader.engine.PlaylistInfo, picked: List<com.abdul3ziz.downloader.engine.PlaylistEntry>,
+                      maxHeight: Int, audioOnly: Boolean, container: String) {
+        viewModelScope.launch {
+            picked.forEach { e ->
+                dao.insert(
+                    DownloadEntity(
+                        url = e.url, title = e.title, platform = info.platform, thumbnail = null,
+                        formatSelector = Engine.selector(maxHeight), audioOnly = audioOnly, container = container
+                    )
+                )
+            }
+            DownloadService.kick(ctx)
+            state = AnalyzeState.Idle
+            url = ""
+        }
+    }
+
+    fun setEmbedMeta(v: Boolean) = viewModelScope.launch { App.settings.setEmbedMeta(v) }
+    fun setSubLang(v: String) = viewModelScope.launch { App.settings.setSubLang(v) }
 
     fun pause(id: Long) = DownloadService.pause(ctx, id)
     fun cancel(id: Long) = DownloadService.cancel(ctx, id)

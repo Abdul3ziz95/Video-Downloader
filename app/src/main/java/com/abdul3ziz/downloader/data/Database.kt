@@ -44,7 +44,9 @@ data class DownloadEntity(
     /** content:// Uri (API 29+) or absolute path of the final file. */
     @ColumnInfo(name = "output_uri") val outputUri: String? = null,
     val fileName: String? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /** Optional per-download options as JSON, e.g. {"s":"0:10","e":"0:30"} to cut a section. */
+    val extra: String? = null
 )
 
 @Dao
@@ -90,12 +92,17 @@ interface DownloadDao {
     suspend fun clearFinished()
 }
 
-@Database(entities = [DownloadEntity::class], version = 2, exportSchema = false)
+@Database(entities = [DownloadEntity::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun downloads(): DownloadDao
 
     companion object {
         /** Keeps the user's download history when upgrading from v1. */
+        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE downloads ADD COLUMN extra TEXT")
+            }
+        }
         val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE downloads ADD COLUMN errorDetail TEXT")

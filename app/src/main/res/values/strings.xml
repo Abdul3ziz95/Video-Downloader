@@ -174,4 +174,20 @@
     <string name="login_skip">تخطي</string>
     <string name="err_bad_host">تعذّر الوصول إلى هذا الموقع. تأكد أن الرابط صحيح ويخص فيديو أو ملفاً مدعوماً.</string>
     <string name="play">تشغيل</string>
+    <string name="embed_meta">تضمين الصورة والبيانات في الملف</string>
+    <string name="embed_meta_hint">الغلاف والعنوان داخل الملف (MP4/MKV/MP3/M4A).</string>
+    <string name="subtitles_title">الترجمة</string>
+    <string name="sub_off">بدون</string>
+    <string name="sub_ar">العربية</string>
+    <string name="sub_en">الإنجليزية</string>
+    <string name="sub_both">الاثنتان</string>
+    <string name="subtitles_hint">تُضمَّن داخل الفيديو إن وفّرها الموقع (ترجمات رسمية فقط).</string>
+    <string name="trim_title">قص جزء من الفيديو</string>
+    <string name="trim_hint">تحميل جزء محدد فقط (مثال 0:30 إلى 1:10)</string>
+    <string name="trim_start">من</string>
+    <string name="trim_end">إلى</string>
+    <string name="trim_invalid">اكتب وقتاً صحيحاً (مثل 1:30) ويكون وقت النهاية بعد البداية.</string>
+    <string name="playlist_count">قائمة تشغيل: %1$d عنصر</string>
+    <string name="select_all">تحديد الكل</string>
+    <string name="save_n">حفظ (%1$d)</string>
 </resources>
