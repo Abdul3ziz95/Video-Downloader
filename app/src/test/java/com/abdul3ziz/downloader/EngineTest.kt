@@ -80,3 +80,39 @@ class VersionAgeTest {
         assertNull(Engine.versionAgeDays("-", now))
     }
 }
+
+class PlatformsTest {
+    private fun id(u: String) = com.abdul3ziz.downloader.engine.Platforms.detect(u)?.id
+
+    @Test fun detectsAllPlatforms() {
+        assertEquals("tiktok", id("https://vt.tiktok.com/ZSG4JKgqe/"))
+        assertEquals("tiktok", id("https://www.tiktok.com/@a/video/1"))
+        assertEquals("instagram", id("https://www.instagram.com/reel/abc/"))
+        assertEquals("facebook", id("https://fb.watch/abc/"))
+        assertEquals("youtube", id("https://youtu.be/abc"))
+        assertEquals("x", id("https://twitter.com/a/status/1"))
+        assertEquals("snapchat", id("https://www.snapchat.com/spotlight/x"))
+        assertEquals("pinterest", id("https://pin.it/abc"))
+        assertEquals("reddit", id("https://v.redd.it/abc"))
+        assertEquals("threads", id("https://www.threads.net/@a/post/1"))
+        assertEquals("vimeo", id("https://vimeo.com/123"))
+        assertEquals("dailymotion", id("https://www.dailymotion.com/video/x1"))
+        assertEquals("twitch", id("https://clips.twitch.tv/abc"))
+        assertEquals("likee", id("https://likee.video/@a/video/1"))
+        assertEquals("kwai", id("https://www.kwai.com/@a/video/1"))
+        assertEquals("telegram", id("https://t.me/chan/12"))
+        assertEquals("vk", id("https://vk.com/video-1_2"))
+        assertEquals("linkedin", id("https://www.linkedin.com/posts/x"))
+        assertNull(id("https://example.com/a.mp4"))
+        assertNull(id("https://notyoutube.com/x"))
+    }
+
+    @Test fun sessionCheck() {
+        val c = com.abdul3ziz.downloader.engine.CookieStore
+        assertFalse(c.hasSession("tiktok.com", "tt_webid=1; ttwid=2"))
+        assertTrue(c.hasSession("tiktok.com", "tt_webid=1; sessionid=abc"))
+        assertFalse(c.hasSession("facebook.com", "c_user=1"))
+        assertTrue(c.hasSession("facebook.com", "c_user=1; xs=2"))
+        assertTrue(c.hasSession("vimeo.com", "anything=1"))
+    }
+}

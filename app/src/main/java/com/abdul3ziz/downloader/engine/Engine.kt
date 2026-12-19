@@ -61,19 +61,13 @@ object CookieStore {
         return p.takeLast(n).joinToString(".")
     }
 
-    fun domainOf(url: String): String? = runCatching {
+    fun domainOf(url: String): String? = Platforms.detect(url)?.cookieDomain ?: runCatching {
         val d = registrable(URI(url.trim()).host ?: return null)
         aliases[d] ?: d
     }.getOrNull()
 
-    fun loginUrl(url: String): String = when (val d = domainOf(url)) {
-        "tiktok.com" -> "https://www.tiktok.com/login/phone-or-email/email"
-        "instagram.com" -> "https://www.instagram.com/accounts/login/"
-        "facebook.com" -> "https://m.facebook.com/login/"
-        "x.com" -> "https://x.com/i/flow/login"
-        null -> "https://www.google.com/"
-        else -> "https://www.$d/"
-    }
+    fun loginUrl(url: String): String = Platforms.detect(url)?.loginUrl
+        ?: domainOf(url)?.let { "https://www.$it/" } ?: "https://www.google.com/"
 
     private fun dir(ctx: Context) = File(ctx.filesDir, "cookies").apply { mkdirs() }
 
@@ -105,14 +99,10 @@ object CookieStore {
 
     /** True only if the cookies contain a real signed-in session (not just anonymous visitor cookies). */
     fun hasSession(domain: String, header: String): Boolean {
+        val groups = Platforms.byDomain(domain)?.session ?: return true
+        if (groups.isEmpty()) return true
         val n = names(header)
-        return when (domain) {
-            "tiktok.com" -> n.any { it in setOf("sessionid", "sessionid_ss", "sid_tt") }
-            "instagram.com" -> "sessionid" in n
-            "facebook.com" -> "c_user" in n && "xs" in n
-            "x.com" -> "auth_token" in n
-            else -> true
-        }
+        return groups.any { n.containsAll(it) }
     }
 
     /** Cookie NAMES only (never values) for the technical details box. */

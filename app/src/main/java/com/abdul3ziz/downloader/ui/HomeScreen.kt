@@ -231,8 +231,11 @@ private fun LoginCard(vm: MainVM) {
                     )
                 }
             }
+            val platform = com.abdul3ziz.downloader.engine.Platforms.detect(com.abdul3ziz.downloader.engine.Engine.extractUrl(vm.url) ?: vm.url)
+            val isAr = java.util.Locale.getDefault().language == "ar"
             GradientButton(
-                stringResource(R.string.login), Icons.AutoMirrored.Filled.Login,
+                if (platform != null) stringResource(R.string.login_to, platform.name(isAr)) else stringResource(R.string.login),
+                Icons.AutoMirrored.Filled.Login,
                 { vm.startLogin() }, Modifier.fillMaxWidth(), height = 50.dp
             )
             OutlineButton(stringResource(R.string.not_now), null, { vm.dismissResult() }, Modifier.fillMaxWidth())

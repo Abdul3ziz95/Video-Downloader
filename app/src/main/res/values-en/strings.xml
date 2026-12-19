@@ -165,4 +165,5 @@
     <string name="login_crashed">The sign-in page could not be displayed. Try again, or skip sign-in and download public videos.</string>
     <string name="about_engines">The app is powered by the yt-dlp and FFmpeg engines.</string>
     <string name="notif_channel_done">Download complete</string>
+    <string name="login_to">Sign in to %1$s</string>
 </resources>

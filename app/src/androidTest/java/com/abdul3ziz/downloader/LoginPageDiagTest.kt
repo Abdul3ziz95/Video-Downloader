@@ -48,6 +48,37 @@ class LoginPageDiagTest {
         Log.i("LOGIN_DIAG", "$label: $result")
     }
 
+    private fun probe(url: String) {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val out = StringBuilder("")
+        val done = CountDownLatch(1)
+        inst.runOnMainSync {
+            val w = WebView(inst.targetContext)
+            w.settings.javaScriptEnabled = true
+            w.settings.domStorageEnabled = true
+            w.settings.userAgentString = LoginUa.strip(w.settings.userAgentString)
+            w.webViewClient = WebViewClient()
+            w.loadUrl(url)
+            val h = android.os.Handler(android.os.Looper.getMainLooper())
+            h.postDelayed({
+                w.evaluateJavascript("(function(){return document.querySelectorAll('input').length+'|'+(document.body?document.body.innerText.length:0)+'|'+document.title+'|'+location.href})()") { v ->
+                    out.append(v); done.countDown()
+                }
+            }, 15000)
+        }
+        done.await(40, TimeUnit.SECONDS)
+        Log.i("LOGIN_DIAG", "URL $url -> $out")
+    }
+
+    @Test fun urls() {
+        listOf(
+            "https://www.tiktok.com/login", "https://www.tiktok.com/login/qrcode", "https://m.tiktok.com/login",
+            "https://www.instagram.com/accounts/login/", "https://m.facebook.com/login/", "https://x.com/i/flow/login",
+            "https://accounts.google.com/ServiceLogin?service=youtube", "https://www.reddit.com/login/",
+            "https://www.pinterest.com/login/", "https://vimeo.com/log_in", "https://www.linkedin.com/login"
+        ).forEach { probe(it) }
+    }
+
     @Test fun diag() {
         run("A current-old (wv UA, basic settings)", strip = false, full = false)
         run("B full settings, wv UA", strip = false, full = true)

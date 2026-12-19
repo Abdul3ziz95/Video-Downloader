@@ -165,4 +165,5 @@
     <string name="login_crashed">تعذّر عرض صفحة تسجيل الدخول. أعد المحاولة، أو تخطَّ تسجيل الدخول وحمّل الفيديوهات العامة.</string>
     <string name="about_engines">التطبيق يعتمد على محرك yt-dlp وFFmpeg.</string>
     <string name="notif_channel_done">اكتمال التحميل</string>
+    <string name="login_to">تسجيل الدخول إلى %1$s</string>
 </resources>
