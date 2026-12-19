@@ -96,7 +96,7 @@ class DownloadService : Service() {
     private suspend fun run(item: DownloadEntity) {
         val dao = App.db.downloads()
         try {
-            Engine.init(this)
+            Engine.ensureFresh(this)
             val dir = workDir(item.id).apply { mkdirs() }
             fun buildReq(cookies: File?) = YoutubeDLRequest(item.url).apply {
                 addOption("--no-playlist")

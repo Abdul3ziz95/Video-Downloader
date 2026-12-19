@@ -155,6 +155,27 @@ object Engine {
         }
     }
 
+    /** yt-dlp release date from a version like "2025.11.12"; null if unparsable. */
+    internal fun versionAgeDays(v: String, now: java.time.LocalDate = java.time.LocalDate.now()): Long? {
+        val m = Regex("^(\\d{4})\\.(\\d{2})\\.(\\d{2})").find(v.trim()) ?: return null
+        val d = runCatching {
+            java.time.LocalDate.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
+        }.getOrNull() ?: return null
+        return java.time.temporal.ChronoUnit.DAYS.between(d, now)
+    }
+
+    /**
+     * The bundled yt-dlp ages quickly and the library refuses to run one older than ~90 days.
+     * Refresh it automatically (best effort) so downloads keep working without a new APK.
+     */
+    suspend fun ensureFresh(context: Context) = withContext(Dispatchers.IO) {
+        init(context)
+        val age = versionAgeDays(version(context)) ?: return@withContext
+        if (age > 30) runCatching {
+            YoutubeDL.getInstance().updateYoutubeDL(context.applicationContext, YoutubeDL.UpdateChannel.STABLE)
+        }
+    }
+
     fun version(context: Context): String =
         runCatching { YoutubeDL.version(context.applicationContext) }.getOrNull() ?: "-"
 
@@ -184,7 +205,7 @@ object Engine {
 
     suspend fun analyze(context: Context, url: String): MediaInfo = withContext(Dispatchers.IO) {
         if (!isValidUrl(url)) throw EngineException(R.string.err_invalid_url)
-        init(context)
+        ensureFresh(context)
         val cookies = CookieStore.fileFor(context, url)
         val json = try {
             runDump(url, null)

@@ -71,3 +71,12 @@ class EngineParseTest {
         assertEquals(com.abdul3ziz.downloader.engine.ErrorKind.UPDATE, e.kind)
     }
 }
+
+class VersionAgeTest {
+    @Test fun ageOfVersion() {
+        val now = java.time.LocalDate.of(2026, 12, 19)
+        assertEquals(37L, Engine.versionAgeDays("2026.11.12", now))
+        assertEquals(37L, Engine.versionAgeDays("2026.11.12.232845", now))
+        assertNull(Engine.versionAgeDays("-", now))
+    }
+}

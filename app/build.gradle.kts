@@ -99,8 +99,8 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     // yt-dlp wrapper + bundled ffmpeg (Apache-2.0 / GPL components, see THIRD_PARTY.md)
-    implementation("io.github.junkfood02.youtubedl-android:library:0.17.2")
-    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.17.2")
+    implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
