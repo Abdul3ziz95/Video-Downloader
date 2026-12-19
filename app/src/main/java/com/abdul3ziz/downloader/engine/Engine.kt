@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
 import java.net.URI
 
 data class FormatOption(
@@ -32,10 +33,75 @@ data class MediaInfo(
     val uploadDate: String?,
     val formats: List<FormatOption>,
     val hasAudio: Boolean,
-    val audioBytes: Long
+    val audioBytes: Long,
+    val tags: List<String> = emptyList()
 )
 
-class EngineException(val messageRes: Int, detail: String? = null) : Exception(detail)
+enum class ErrorKind { GENERIC, LOGIN, UPDATE, NOT_ALLOWED, EXPIRED }
+
+class EngineException(
+    val messageRes: Int,
+    detail: String? = null,
+    val kind: ErrorKind = ErrorKind.GENERIC
+) : Exception(detail)
+
+/**
+ * Optional per-site login sessions. The user signs in on the site's own page inside a WebView;
+ * the app never sees the password. Only the resulting cookies are kept, in app-private storage,
+ * and are passed to yt-dlp via --cookies for that site only.
+ */
+object CookieStore {
+    private val aliases = mapOf("fb.watch" to "facebook.com", "youtu.be" to "youtube.com", "twitter.com" to "x.com")
+
+    fun registrable(host: String): String {
+        val p = host.lowercase().split('.').filter { it.isNotEmpty() }
+        if (p.size <= 2) return p.joinToString(".")
+        val secondLevel = setOf("co", "com", "org", "net", "gov", "edu", "ac")
+        val n = if (p.last().length == 2 && p[p.size - 2] in secondLevel) 3 else 2
+        return p.takeLast(n).joinToString(".")
+    }
+
+    fun domainOf(url: String): String? = runCatching {
+        val d = registrable(URI(url.trim()).host ?: return null)
+        aliases[d] ?: d
+    }.getOrNull()
+
+    fun loginUrl(url: String): String = when (val d = domainOf(url)) {
+        "tiktok.com" -> "https://www.tiktok.com/login"
+        "instagram.com" -> "https://www.instagram.com/accounts/login/"
+        "facebook.com" -> "https://m.facebook.com/login/"
+        "x.com" -> "https://x.com/i/flow/login"
+        null -> "https://www.google.com/"
+        else -> "https://www.$d/"
+    }
+
+    private fun dir(ctx: Context) = File(ctx.filesDir, "cookies").apply { mkdirs() }
+
+    fun fileFor(ctx: Context, url: String): File? {
+        val d = domainOf(url) ?: return null
+        return File(dir(ctx), "$d.txt").takeIf { it.exists() }
+    }
+
+    fun has(ctx: Context, url: String) = fileFor(ctx, url) != null
+
+    /** header = "name=value; name2=value2" as returned by CookieManager. Returns false if empty. */
+    fun save(ctx: Context, domain: String, header: String): Boolean {
+        val clean = Regex("[\\t\\r\\n]")
+        val pairs = header.split(";").mapNotNull {
+            val t = it.trim(); val i = t.indexOf('=')
+            if (i > 0) t.substring(0, i).replace(clean, "") to t.substring(i + 1).replace(clean, "") else null
+        }
+        if (pairs.isEmpty()) return false
+        val sb = StringBuilder("# Netscape HTTP Cookie File\n")
+        for ((n, v) in pairs) sb.append(".$domain\tTRUE\t/\tTRUE\t2147483647\t$n\t$v\n")
+        File(dir(ctx), "$domain.txt").writeText(sb.toString())
+        return true
+    }
+
+    fun clearAll(ctx: Context) {
+        dir(ctx).listFiles()?.forEach { it.delete() }
+    }
+}
 
 object Engine {
     private val initMutex = Mutex()
@@ -90,6 +156,7 @@ object Engine {
                 addOption("--no-playlist")
                 addOption("--no-warnings")
                 addOption("--socket-timeout", "20")
+                CookieStore.fileFor(context, url)?.let { addOption("--cookies", it.absolutePath) }
             }
             val resp = YoutubeDL.getInstance().execute(req)
             JSONObject(resp.out)
@@ -131,6 +198,12 @@ object Engine {
         if (byHeight.isEmpty() && !hasAudio) throw EngineException(R.string.err_no_formats)
         val upload = j.optString("upload_date", "").takeIf { it.length == 8 }
             ?.let { "${it.substring(0, 4)}-${it.substring(4, 6)}-${it.substring(6)}" }
+        val tags = linkedSetOf<String>()
+        j.optJSONArray("tags")?.let { a ->
+            for (i in 0 until a.length()) tags += a.optString(i).trim().trimStart('#')
+        }
+        Regex("#([\\p{L}\\p{N}_]+)").findAll(j.optString("description", "") + " " + j.optString("title", ""))
+            .forEach { tags += it.groupValues[1] }
         return MediaInfo(
             url = url,
             title = j.optString("title", url),
@@ -141,7 +214,8 @@ object Engine {
             uploadDate = upload,
             formats = byHeight.values.toList(),
             hasAudio = hasAudio,
-            audioBytes = audioBytes
+            audioBytes = audioBytes,
+            tags = tags.filter { it.isNotBlank() }.take(8)
         )
     }
 
@@ -156,28 +230,33 @@ object Engine {
         return err.take(400)
     }
 
+    private val loginHints = listOf(
+        "log in for access", "--cookies", "login required", "requires login", "you need to log in",
+        "sign in to confirm", "sign in if you", "private video", "members-only", "registered users",
+        "age-restricted", "age restricted", "logged-in", "log in to"
+    )
+    private val updateHints = listOf("latest version", "yt-dlp -u", "update yt-dlp", "unable to extract", "failed to parse")
+
     fun mapError(raw: String): EngineException {
         val m = raw.lowercase()
-        val res = when {
-            "unsupported url" in m -> R.string.err_unsupported
-            "drm" in m -> R.string.err_drm
-            "private video" in m || "video is private" in m || "login required" in m ||
-                "requires login" in m || "sign in to confirm" in m || "members-only" in m ||
-                "this content is only available for registered" in m -> R.string.err_private
-            "unable to extract" in m || "failed to parse" in m || "extractorerror" in m ||
-                "unable to download webpage" in m && "http error 4" !in m -> R.string.err_extract
+        val detail = cleanDetail(raw)
+        fun ex(res: Int, kind: ErrorKind = ErrorKind.GENERIC) = EngineException(res, detail, kind)
+        return when {
+            "unsupported url" in m -> ex(R.string.err_unsupported, ErrorKind.UPDATE)
+            "drm" in m -> ex(R.string.err_drm)
+            loginHints.any { it in m } -> ex(R.string.err_private, ErrorKind.LOGIN)
             "http error 403" in m || "http error 429" in m || "blocked" in m ||
-                "ip address" in m || "rate-limit" in m || "too many requests" in m -> R.string.err_blocked
+                "ip address" in m || "rate-limit" in m || "too many requests" in m -> ex(R.string.err_blocked, ErrorKind.UPDATE)
+            updateHints.any { it in m } || "extractorerror" in m -> ex(R.string.err_extract, ErrorKind.UPDATE)
             "http error 404" in m || "video unavailable" in m || "has been removed" in m ||
-                "been deleted" in m || "does not exist" in m -> R.string.err_not_found
-            "timed out" in m || "timeout" in m -> R.string.err_timeout
+                "been deleted" in m || "does not exist" in m -> ex(R.string.err_not_found)
+            "timed out" in m || "timeout" in m -> ex(R.string.err_timeout)
             "unable to resolve" in m || "network is unreachable" in m ||
                 "no address associated" in m || "failed to resolve" in m ||
-                "name or service not known" in m -> R.string.err_offline
-            "no space left" in m -> R.string.err_storage
-            "ffmpeg" in m || "postprocessing" in m -> R.string.err_merge
-            else -> R.string.err_analyze
+                "name or service not known" in m -> ex(R.string.err_offline)
+            "no space left" in m -> ex(R.string.err_storage)
+            "ffmpeg" in m || "postprocessing" in m -> ex(R.string.err_merge)
+            else -> ex(R.string.err_analyze, ErrorKind.UPDATE)
         }
-        return EngineException(res, cleanDetail(raw))
     }
 }

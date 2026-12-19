@@ -105,6 +105,7 @@ class DownloadService : Service() {
                 addOption("--socket-timeout", "30")
                 addOption("--retries", "5")
                 addOption("--windows-filenames")
+                CookieStore.fileFor(this@DownloadService, item.url)?.let { addOption("--cookies", it.absolutePath) }
                 addOption("-o", dir.absolutePath + "/%(title).80s.%(ext)s")
                 if (item.audioOnly) {
                     addOption("-f", "ba/b")

@@ -1,31 +1,33 @@
 package com.abdul3ziz.downloader.ui
 
+import android.webkit.CookieManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abdul3ziz.downloader.App
+import com.abdul3ziz.downloader.R
 import com.abdul3ziz.downloader.data.DownloadEntity
 import com.abdul3ziz.downloader.data.Settings
 import com.abdul3ziz.downloader.data.Status
+import com.abdul3ziz.downloader.engine.CookieStore
 import com.abdul3ziz.downloader.engine.DownloadService
 import com.abdul3ziz.downloader.engine.Engine
 import com.abdul3ziz.downloader.engine.EngineException
+import com.abdul3ziz.downloader.engine.ErrorKind
 import com.abdul3ziz.downloader.engine.FileStore
 import com.abdul3ziz.downloader.engine.MediaInfo
-import com.abdul3ziz.downloader.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 
 sealed interface AnalyzeState {
     data object Idle : AnalyzeState
-    data object Loading : AnalyzeState
-    data class Error(val res: Int, val detail: String? = null) : AnalyzeState
+    data class Loading(val updatingEngine: Boolean = false, val afterLogin: Boolean = false) : AnalyzeState
+    data class Error(val res: Int, val detail: String? = null, val kind: ErrorKind = ErrorKind.GENERIC) : AnalyzeState
     data class Result(val info: MediaInfo) : AnalyzeState
 }
 
@@ -36,6 +38,8 @@ sealed interface EngineUi {
     data object Failed : EngineUi
 }
 
+data class LoginRequest(val domain: String, val startUrl: String)
+
 class MainVM : ViewModel() {
     private val ctx get() = App.instance
     private val dao get() = App.db.downloads()
@@ -44,6 +48,7 @@ class MainVM : ViewModel() {
     var state by mutableStateOf<AnalyzeState>(AnalyzeState.Idle)
     var engineUi by mutableStateOf<EngineUi>(EngineUi.Idle)
     var engineVersion by mutableStateOf("-")
+    var loginRequest by mutableStateOf<LoginRequest?>(null)
 
     val downloads = dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val settings = App.settings.flow.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
@@ -57,20 +62,63 @@ class MainVM : ViewModel() {
         }
     }
 
-    fun analyze() {
+    fun analyze(afterLogin: Boolean = false) {
         val link = Engine.extractUrl(url) ?: url.trim()
         url = link
         if (!Engine.isValidUrl(link)) { state = AnalyzeState.Error(R.string.err_invalid_url); return }
-        state = AnalyzeState.Loading
+        state = AnalyzeState.Loading(afterLogin = afterLogin)
         viewModelScope.launch {
             state = try {
                 AnalyzeState.Result(Engine.analyze(ctx, link))
             } catch (e: EngineException) {
-                AnalyzeState.Error(e.messageRes, e.message)
+                classify(link, e, afterLogin)
             } catch (e: Exception) {
                 AnalyzeState.Error(R.string.err_unknown, e.message)
             }
         }
+    }
+
+    /** A login error with an existing session means: just signed in -> not allowed; older session -> expired. */
+    private fun classify(link: String, e: EngineException, afterLogin: Boolean): AnalyzeState.Error {
+        if (e.kind == ErrorKind.LOGIN && CookieStore.has(ctx, link)) {
+            val kind = if (afterLogin) ErrorKind.NOT_ALLOWED else ErrorKind.EXPIRED
+            return AnalyzeState.Error(e.messageRes, e.message, kind)
+        }
+        return AnalyzeState.Error(e.messageRes, e.message, e.kind)
+    }
+
+    /** Update the engine, then retry the same link automatically. */
+    fun updateAndRetry() {
+        state = AnalyzeState.Loading(updatingEngine = true)
+        viewModelScope.launch {
+            try {
+                Engine.update(ctx)
+                engineVersion = Engine.version(ctx)
+            } catch (e: Exception) {
+                state = AnalyzeState.Error(R.string.err_update, e.message)
+                return@launch
+            }
+            analyze()
+        }
+    }
+
+    fun startLogin() {
+        val d = CookieStore.domainOf(url) ?: return
+        loginRequest = LoginRequest(d, CookieStore.loginUrl(url))
+    }
+
+    fun cancelLogin() { loginRequest = null }
+
+    fun finishLogin(cookieHeader: String) {
+        val req = loginRequest ?: return
+        loginRequest = null
+        if (CookieStore.save(ctx, req.domain, cookieHeader)) analyze(afterLogin = true)
+        else state = AnalyzeState.Error(R.string.login_no_session)
+    }
+
+    fun clearSessions() {
+        CookieStore.clearAll(ctx)
+        runCatching { CookieManager.getInstance().removeAllCookies(null) }
     }
 
     fun dismissResult() { state = AnalyzeState.Idle }
@@ -150,8 +198,4 @@ class MainVM : ViewModel() {
     fun setAudioFormat(v: String) = viewModelScope.launch { App.settings.setAudioFormat(v) }
     fun setConcurrent(v: Int) = viewModelScope.launch { App.settings.setConcurrent(v) }
     fun setNotifications(v: Boolean) = viewModelScope.launch { App.settings.setNotifications(v) }
-
-    suspend fun storageUsed(): Long = withContext(Dispatchers.IO) {
-        downloads.value.filter { it.status == Status.COMPLETED }.sumOf { it.totalBytes }
-    }
 }
