@@ -166,4 +166,10 @@
     <string name="about_engines">التطبيق يعتمد على محرك yt-dlp وFFmpeg.</string>
     <string name="notif_channel_done">اكتمال التحميل</string>
     <string name="login_to">تسجيل الدخول إلى %1$s</string>
+    <string name="login_intro_title">تسجيل الدخول إلى %1$s</string>
+    <string name="login_intro_body">ستفتح صفحة %1$s الرسمية. سجّل دخولك بحسابك هناك؛ لا يرى التطبيق كلمة المرور ولا يخزنها، وتبقى الجلسة على جهازك فقط.</string>
+    <string name="login_continue">المتابعة إلى %1$s</string>
+    <string name="login_stalled">الصفحة لا تظهر. قد يكون سبب ذلك قدم محرك عرض الويب في هاتفك (الإصدار %1$s) أو أن المنصة تمنع الدخول من داخل التطبيقات. حدّث Android System WebView من متجر Play أو تخطَّ تسجيل الدخول وحمّل الفيديوهات العامة.</string>
+    <string name="reload">إعادة التحميل</string>
+    <string name="login_skip">تخطي</string>
 </resources>

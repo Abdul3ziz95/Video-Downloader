@@ -46,6 +46,11 @@ fun LoginScreen(req: LoginRequest, vm: MainVM) {
     val cs = MaterialTheme.colorScheme
     var web by remember { mutableStateOf<WebView?>(null) }
     var crashed by remember { mutableStateOf(false) }
+    var started by remember { mutableStateOf(false) }
+    var stalled by remember { mutableStateOf(false) }
+    var reloadKey by remember { mutableStateOf(0) }
+    val platform = remember(req.domain) { com.abdul3ziz.downloader.engine.Platforms.byDomain(req.domain) }
+    val pname = platform?.name(java.util.Locale.getDefault().language == "ar") ?: req.domain
     var progress by remember { mutableStateOf(0) }
 
     BackHandler {
@@ -74,6 +79,38 @@ fun LoginScreen(req: LoginRequest, vm: MainVM) {
                 modifier = Modifier.width(84.dp), height = 44.dp
             )
         }
+        if (!started) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                SoftCard(Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        AppLogo(Modifier.size(72.dp))
+                        Text(
+                            stringResource(R.string.login_intro_title, pname),
+                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Text(
+                            stringResource(R.string.login_intro_body, pname),
+                            style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        GradientButton(
+                            stringResource(R.string.login_continue, pname), null,
+                            onClick = { started = true }, modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlineButton(stringResource(R.string.not_now), null, { vm.cancelLogin() }, Modifier.fillMaxWidth())
+                    }
+                }
+            }
+            return@Column
+        }
         if (progress in 1..99) androidx.compose.material3.LinearProgressIndicator(
             progress = { progress / 100f }, modifier = Modifier.fillMaxWidth()
         )
@@ -87,6 +124,25 @@ fun LoginScreen(req: LoginRequest, vm: MainVM) {
                 GradientButton(stringResource(R.string.retry), null, onClick = { crashed = false })
             }
             return@Column
+        }
+        androidx.compose.runtime.LaunchedEffect(started, reloadKey) {
+            stalled = false
+            kotlinx.coroutines.delay(20_000)
+            web?.evaluateJavascript("(document.body?document.body.innerText.length:0)+''") { v ->
+                if ((v?.trim('"')?.toIntOrNull() ?: 0) < 60) stalled = true
+            }
+        }
+        if (stalled) {
+            val wv = remember { runCatching { android.webkit.WebView.getCurrentWebViewPackage()?.versionName }.getOrNull() ?: "?" }
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.login_stalled, wv), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlineButton(stringResource(R.string.reload), null, {
+                        stalled = false; reloadKey++; web?.loadUrl(req.startUrl)
+                    }, Modifier.weight(1f))
+                    OutlineButton(stringResource(R.string.login_skip), null, { vm.cancelLogin() }, Modifier.weight(1f))
+                }
+            }
         }
         AndroidView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
