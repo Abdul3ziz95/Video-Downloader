@@ -161,9 +161,9 @@ fun SettingsScreen(vm: MainVM, onAbout: () -> Unit, onPrivacy: () -> Unit) {
         }
 
         SoftCard(Modifier.fillMaxWidth()) {
-            LinkRow(Icons.Filled.Shield, stringResource(R.string.privacy)) onPrivacy
+            LinkRow(Icons.Filled.Shield, stringResource(R.string.privacy), onPrivacy)
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = cs.outlineVariant)
-            LinkRow(Icons.Filled.Info, stringResource(R.string.about)) onAbout
+            LinkRow(Icons.Filled.Info, stringResource(R.string.about), onAbout)
         }
 
         SoftCard(Modifier.fillMaxWidth()) {
