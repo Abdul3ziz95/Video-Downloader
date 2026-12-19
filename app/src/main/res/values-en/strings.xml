@@ -169,7 +169,7 @@
     <string name="login_intro_title">Sign in to %1$s</string>
     <string name="login_intro_body">The official %1$s page will open. Sign in there; the app never sees or stores your password, and the session stays on your device.</string>
     <string name="login_continue">Continue to %1$s</string>
-    <string name="login_stalled">The page is not showing. Your phone's WebView (version %1$s) may be outdated, or the platform blocks sign-in inside apps. Update Android System WebView from Play, or skip sign-in and download public videos.</string>
+    <string name="login_stalled">The page is not showing. Your phone\'s WebView (version %1$s) may be outdated, or the platform blocks sign-in inside apps. Update Android System WebView from Play, or skip sign-in and download public videos.</string>
     <string name="reload">Reload</string>
     <string name="login_skip">Skip</string>
 </resources>
