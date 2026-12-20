@@ -190,4 +190,5 @@
     <string name="playlist_count">Playlist: %1$d items</string>
     <string name="select_all">Select all</string>
     <string name="save_n">Save (%1$d)</string>
+    <string name="trim_length">Clip length: %1$s</string>
 </resources>

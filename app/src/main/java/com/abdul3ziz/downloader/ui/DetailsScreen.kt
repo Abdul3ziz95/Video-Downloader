@@ -86,8 +86,10 @@ fun DetailsScreen(info: MediaInfo, vm: MainVM) {
     var afmt by remember(info) { mutableStateOf(settings.audioFormat) }
     val started = stringResource(R.string.download_started)
     var trim by remember(info) { mutableStateOf(false) }
-    var tStart by remember(info) { mutableStateOf("0:00") }
-    var tEnd by remember(info) { mutableStateOf("") }
+    val dur = info.durationSeconds.coerceAtLeast(1).toFloat()
+    var range by remember(info) { mutableStateOf(0f..dur) }
+    val tStart = com.abdul3ziz.downloader.engine.Engine.fmtTime(range.start.toLong())
+    val tEnd = com.abdul3ziz.downloader.engine.Engine.fmtTime(range.endInclusive.toLong())
     val trimOk = !trim || com.abdul3ziz.downloader.engine.Engine.validSection(tStart, tEnd)
 
     Column(Modifier.fillMaxSize()) {
@@ -200,24 +202,37 @@ fun DetailsScreen(info: MediaInfo, vm: MainVM) {
                 SegmentRow(listOf("mp3", "m4a", "opus", "wav", "flac").map { it to it.uppercase() }, afmt) { afmt = it }
                 Note(stringResource(R.string.reencode_note))
             }
-            SectionTitle(stringResource(R.string.trim_title))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.Switch(trim, { trim = it; if (it && tEnd.isBlank()) tEnd = fmtDuration(info.durationSeconds.coerceAtLeast(1)) })
-                Spacer(Modifier.width(10.dp))
-                Text(stringResource(R.string.trim_hint), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-            }
-            if (trim) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    androidx.compose.material3.OutlinedTextField(
-                        tStart, { tStart = it.filter { c -> c.isDigit() || c == ':' } }, Modifier.weight(1f), singleLine = true,
-                        label = { Text(stringResource(R.string.trim_start)) }
-                    )
-                    androidx.compose.material3.OutlinedTextField(
-                        tEnd, { tEnd = it.filter { c -> c.isDigit() || c == ':' } }, Modifier.weight(1f), singleLine = true,
-                        label = { Text(stringResource(R.string.trim_end)) }
-                    )
+            if (info.durationSeconds > 1) {
+                SectionTitle(stringResource(R.string.trim_title))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Switch(trim, { trim = it })
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.trim_hint), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 }
-                if (!trimOk) Text(stringResource(R.string.trim_invalid), style = MaterialTheme.typography.bodySmall, color = cs.error)
+                if (trim) {
+                    SoftCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(fmtDuration(range.start.toLong()), fontWeight = FontWeight.Bold, color = cs.primary)
+                                Text(
+                                    stringResource(R.string.trim_length, fmtDuration((range.endInclusive - range.start).toLong())),
+                                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant
+                                )
+                                Text(fmtDuration(range.endInclusive.toLong()), fontWeight = FontWeight.Bold, color = cs.primary)
+                            }
+                            androidx.compose.material3.RangeSlider(
+                                value = range,
+                                onValueChange = { r ->
+                                    // keep at least one second between the handles
+                                    val st = r.start.coerceAtMost(r.endInclusive - 1f).coerceAtLeast(0f)
+                                    val en = r.endInclusive.coerceAtLeast(st + 1f).coerceAtMost(dur)
+                                    range = st..en
+                                },
+                                valueRange = 0f..dur
+                            )
+                        }
+                    }
+                }
             }
             Spacer(Modifier.height(4.dp))
         }

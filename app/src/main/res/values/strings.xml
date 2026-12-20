@@ -190,4 +190,5 @@
     <string name="playlist_count">قائمة تشغيل: %1$d عنصر</string>
     <string name="select_all">تحديد الكل</string>
     <string name="save_n">حفظ (%1$d)</string>
+    <string name="trim_length">المدة المقصوصة: %1$s</string>
 </resources>

@@ -197,6 +197,12 @@ object Engine {
             p.contains("/sets/") || p.contains("/showcase/") || p.contains("/album/") || p.contains("/playlist/")
     }.getOrDefault(false)
 
+    /** ASCII h:mm:ss / m:ss (never locale digits) for yt-dlp. */
+    fun fmtTime(sec: Long): String {
+        val h = sec / 3600; val m = sec % 3600 / 60; val x = sec % 60
+        return if (h > 0) "%d:%02d:%02d".format(java.util.Locale.ROOT, h, m, x) else "%d:%02d".format(java.util.Locale.ROOT, m, x)
+    }
+
     private val timeRe = Regex("^\\d{1,2}(:\\d{1,2}){0,2}$")
     fun validTime(t: String) = timeRe.matches(t.trim())
     private fun toSeconds(t: String) = t.trim().split(":").fold(0L) { a, x -> a * 60 + x.toLong() }
@@ -340,6 +346,18 @@ object Engine {
                 bestH = score; previewUrl = u
                 val hs = f.optJSONObject("http_headers")
                 previewHeaders = hs?.keys()?.asSequence()?.associateWith { hs.optString(it) } ?: emptyMap()
+            }
+        }
+        if (previewUrl == null) { // audio-only sources (music sites): preview the audio stream
+            for (i in 0 until arr.length()) {
+                val f = arr.getJSONObject(i)
+                val u = f.optString("url", ""); val proto = f.optString("protocol", "https")
+                if (u.isBlank() || !proto.startsWith("http") || proto.contains("m3u8") || proto.contains("dash")) continue
+                if (f.optBoolean("has_drm", false) || f.optString("acodec", "none") == "none") continue
+                previewUrl = u
+                val hs = f.optJSONObject("http_headers")
+                previewHeaders = hs?.keys()?.asSequence()?.associateWith { hs.optString(it) } ?: emptyMap()
+                break
             }
         }
         return MediaInfo(
