@@ -97,5 +97,6 @@ class DownloadFlowTest {
         val row = dao.get(id)!!
         if (status != Status.COMPLETED) throw AssertionError("SECTION DOWNLOAD FAILED status=$status detail=${row.errorDetail}")
         android.util.Log.i("E2E", "section download ok bytes=${row.totalBytes}")
+        Unit
     }
 }
