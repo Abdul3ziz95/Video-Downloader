@@ -131,6 +131,19 @@ fun SettingsScreen(vm: MainVM, onAbout: () -> Unit, onPrivacy: () -> Unit) {
             }
         }
 
+        SoftCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.wifi_only), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.wifi_only_hint), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                }
+                Switch(
+                    s.wifiOnly, { vm.setWifiOnly(it) },
+                    colors = SwitchDefaults.colors(checkedTrackColor = cs.primary, checkedThumbColor = androidx.compose.ui.graphics.Color.White)
+                )
+            }
+        }
+
         SectionCard(Icons.Filled.Language, stringResource(R.string.subtitles_title)) {
             SegmentRow(
                 listOf("" to stringResource(R.string.sub_off), "ar" to stringResource(R.string.sub_ar),

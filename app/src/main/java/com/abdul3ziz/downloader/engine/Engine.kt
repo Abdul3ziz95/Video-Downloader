@@ -341,7 +341,9 @@ object Engine {
             if (u.isBlank() || !proto.startsWith("http") || proto.contains("m3u8") || proto.contains("dash")) continue
             if (f.optBoolean("has_drm", false) || v == "none" || a == "none") continue
             val h = f.optInt("height", 0)
-            val score = if (h in 1..720) h else if (h > 720) 1 else 0
+            // Prefer H.264: many phones cannot decode HEVC/AV1 and the preview would stay black.
+            val codecBonus = if (v.startsWith("avc1") || v.contains("h264", true)) 10000 else 0
+            val score = codecBonus + (if (h in 1..720) h else if (h > 720) 1 else 0)
             if (score > bestH) {
                 bestH = score; previewUrl = u
                 val hs = f.optJSONObject("http_headers")

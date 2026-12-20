@@ -41,7 +41,6 @@ import java.io.File
 private enum class Tab(val icon: ImageVector, val label: Int) {
     Home(Icons.Filled.Home, R.string.home),
     Downloads(Icons.Filled.Download, R.string.downloads),
-    Files(Icons.Filled.Folder, R.string.my_files),
     Settings(Icons.Filled.Settings, R.string.settings)
 }
 
@@ -70,9 +69,8 @@ fun AppRoot(vm: MainVM) {
                 state is AnalyzeState.Result -> DetailsScreen(state.info, vm)
                 state is AnalyzeState.Playlist -> PlaylistScreen(state.info, vm)
                 else -> when (Tab.entries[tab]) {
-                    Tab.Home -> HomeScreen(vm, openFiles = { tab = 2 }, openHistory = { tab = 1 })
+                    Tab.Home -> HomeScreen(vm)
                     Tab.Downloads -> DownloadsScreen(vm)
-                    Tab.Files -> FilesScreen(vm)
                     Tab.Settings -> SettingsScreen(vm, onAbout = { sub = 1 }, onPrivacy = { sub = 2 })
                 }
             }

@@ -70,7 +70,7 @@ import com.abdul3ziz.downloader.engine.Engine
 import com.abdul3ziz.downloader.engine.ErrorKind
 
 @Composable
-fun HomeScreen(vm: MainVM, openFiles: () -> Unit, openHistory: () -> Unit) {
+fun HomeScreen(vm: MainVM) {
     val state = vm.state
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -104,11 +104,6 @@ fun HomeScreen(vm: MainVM, openFiles: () -> Unit, openHistory: () -> Unit) {
             is AnalyzeState.Loading -> LoadingArea(state)
             is AnalyzeState.Error -> ErrorArea(vm, state)
             else -> {}
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            ShortcutCard(Icons.Filled.Folder, stringResource(R.string.my_files), stringResource(R.string.files_sub), openFiles, Modifier.weight(1f))
-            ShortcutCard(Icons.Filled.History, stringResource(R.string.history), stringResource(R.string.history_sub), openHistory, Modifier.weight(1f))
         }
 
         FeaturesCard()
@@ -273,26 +268,6 @@ private fun TechDetails(detail: String) {
     }
 }
 
-@Composable
-private fun ShortcutCard(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit, modifier: Modifier) {
-    SoftCard(modifier, onClick = onClick) {
-        Row(
-            Modifier.padding(10.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(
-                    subtitle, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(Modifier.width(6.dp))
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
-        }
-    }
-}
 
 @Composable
 private fun FeaturesCard() {

@@ -44,6 +44,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -125,74 +130,100 @@ fun DownloadRow(d: DownloadEntity, vm: MainVM) {
     }
 }
 
-@Composable
-fun DownloadsScreen(vm: MainVM) {
-    val list by vm.downloads.collectAsState()
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text(stringResource(R.string.downloads), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(12.dp))
-        if (list.isEmpty()) Text(stringResource(R.string.empty_recent), color = MaterialTheme.colorScheme.outline)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 12.dp)) {
-            items(list, key = { it.id }) { DownloadRow(it, vm) }
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FilesScreen(vm: MainVM) {
+fun DownloadsScreen(vm: MainVM) {
     val ctx = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val all by vm.downloads.collectAsState()
     var query by remember { mutableStateOf("") }
-    var sortBySize by remember { mutableStateOf(false) }
     var filter by remember { mutableIntStateOf(0) } // 0 all, 1 video, 2 audio
     var renaming by remember { mutableStateOf<DownloadEntity?>(null) }
+    var deleting by remember { mutableStateOf<DownloadEntity?>(null) }
     var playingUri by remember { mutableStateOf<String?>(null) }
     playingUri?.let { PlayerDialog(it) { playingUri = null } }
-    var deleting by remember { mutableStateOf<DownloadEntity?>(null) }
 
+    val active = all.filter { it.status != Status.COMPLETED }
     val files = all.filter { it.status == Status.COMPLETED && it.outputUri != null }
         .filter { filter == 0 || (filter == 2) == it.audioOnly }
         .filter { query.isBlank() || (it.fileName ?: it.title).contains(query, ignoreCase = true) }
-        .let { if (sortBySize) it.sortedByDescending { f -> f.totalBytes } else it.sortedByDescending { f -> f.createdAt } }
+        .sortedByDescending { it.createdAt }
+    val full = androidx.compose.foundation.lazy.grid.GridItemSpan(2)
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.my_files), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        OutlinedTextField(
-            query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(20.dp),
-            placeholder = { Text(stringResource(R.string.search)) },
-            leadingIcon = { Icon(Icons.Filled.Search, null, tint = cs.primary) }
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillOption(stringResource(R.string.all), filter == 0, { filter = 0 })
-            PillOption(stringResource(R.string.video), filter == 1, { filter = 1 })
-            PillOption(stringResource(R.string.audio_only), filter == 2, { filter = 2 })
-            PillOption(stringResource(R.string.sort_date), !sortBySize, { sortBySize = false })
-            PillOption(stringResource(R.string.sort_size), sortBySize, { sortBySize = true })
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+        columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item(span = { full }) {
+            Text(stringResource(R.string.downloads), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         }
-        Text(stringResource(R.string.save_location), style = MaterialTheme.typography.bodySmall, color = cs.outline)
-        if (files.isEmpty()) Text(stringResource(R.string.empty_files), color = cs.outline)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 12.dp)) {
-            items(files, key = { it.id }) { f ->
-                SoftCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(if (f.audioOnly) Icons.Filled.MusicNote else Icons.Filled.Movie, null, tint = cs.primary)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(f.fileName ?: f.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                                Text(Formatter.formatShortFileSize(ctx, f.totalBytes), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                            }
+        if (active.isNotEmpty()) {
+            item(span = { full }) {
+                Text(stringResource(R.string.in_progress), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = cs.primary)
+            }
+            items(active, key = { "a" + it.id }, span = { full }) { DownloadRow(it, vm) }
+        }
+        item(span = { full }) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(20.dp),
+                    placeholder = { Text(stringResource(R.string.search)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, null, tint = cs.primary) }
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillOption(stringResource(R.string.all), filter == 0, { filter = 0 })
+                    PillOption(stringResource(R.string.video), filter == 1, { filter = 1 })
+                    PillOption(stringResource(R.string.audio_only), filter == 2, { filter = 2 })
+                }
+            }
+        }
+        if (files.isEmpty()) {
+            item(span = { full }) { Text(stringResource(R.string.empty_files), color = cs.outline) }
+        }
+        items(files, key = { it.id }) { f ->
+            var menu by remember { mutableStateOf(false) }
+            SoftCard(Modifier.fillMaxWidth()) {
+                Column {
+                    Box(
+                        Modifier.fillMaxWidth().aspectRatio(1.25f)
+                            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                            .background(if (f.audioOnly) TealGradient else androidx.compose.ui.graphics.SolidColor(cs.surfaceContainer))
+                            .clickable { playingUri = uriFor(ctx, f)?.toString() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (f.thumbnail != null) {
+                            AsyncImage(f.thumbnail, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         }
-                        Row {
-                            IconButton({ playingUri = uriFor(ctx, f)?.toString() }) { Icon(Icons.Filled.PlayArrow, stringResource(R.string.open), tint = cs.primary) }
-                            IconButton({ shareFile(ctx, f) }) { Icon(Icons.Filled.Share, stringResource(R.string.share), tint = cs.primary) }
-                            IconButton({ renaming = f }) { Icon(Icons.Filled.Edit, stringResource(R.string.rename), tint = cs.primary) }
-                            IconButton({
-                                runCatching { ctx.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            }) { Icon(Icons.Filled.FolderOpen, null, tint = cs.primary) }
-                            IconButton({ deleting = f }) { Icon(Icons.Filled.Delete, stringResource(R.string.delete), tint = Semantic.danger) }
+                        if (f.audioOnly && f.thumbnail == null) {
+                            Icon(Icons.Filled.MusicNote, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(56.dp))
+                        }
+                        Box(
+                            Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(androidx.compose.ui.graphics.Color(0xB3000000)),
+                            contentAlignment = Alignment.Center
+                        ) { Icon(Icons.Filled.PlayArrow, stringResource(R.string.play), tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(28.dp)) }
+                        Text(
+                            (f.fileName?.substringAfterLast('.', "") ?: f.container).uppercase(),
+                            Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(8.dp))
+                                .background(androidx.compose.ui.graphics.Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp),
+                            color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    Row(Modifier.padding(start = 12.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(f.fileName ?: f.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                            Text(Formatter.formatShortFileSize(ctx, f.totalBytes), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        }
+                        Box {
+                            IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, null, tint = cs.onSurfaceVariant) }
+                            androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+                                androidx.compose.material3.DropdownMenuItem({ Text(stringResource(R.string.share)) }, { menu = false; shareFile(ctx, f) })
+                                androidx.compose.material3.DropdownMenuItem({ Text(stringResource(R.string.rename)) }, { menu = false; renaming = f })
+                                androidx.compose.material3.DropdownMenuItem({ Text(stringResource(R.string.delete), color = Semantic.danger) }, { menu = false; deleting = f })
+                            }
                         }
                     }
                 }

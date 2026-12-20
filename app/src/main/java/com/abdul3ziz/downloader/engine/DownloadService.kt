@@ -96,6 +96,11 @@ class DownloadService : Service() {
     private suspend fun run(item: DownloadEntity) {
         val dao = App.db.downloads()
         try {
+            if (App.settings.flow.first().wifiOnly &&
+                getSystemService(android.net.ConnectivityManager::class.java).isActiveNetworkMetered) {
+                dao.setStatus(item.id, Status.FAILED, "err_wifi_only")
+                return
+            }
             Engine.ensureFresh(this)
             val dir = workDir(item.id).apply { mkdirs() }
             val st = App.settings.flow.first()

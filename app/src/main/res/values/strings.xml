@@ -191,4 +191,12 @@
     <string name="select_all">تحديد الكل</string>
     <string name="save_n">حفظ (%1$d)</string>
     <string name="trim_length">المدة المقصوصة: %1$s</string>
+    <string name="in_progress">قيد التحميل</string>
+    <string name="preview_failed">تعذّر تشغيل المعاينة على هذا الجهاز، لكن التحميل ما زال ممكناً.</string>
+    <string name="set_start">ابدأ من هنا</string>
+    <string name="set_end">انتهِ هنا</string>
+    <string name="trim_full">الفيديو كاملاً</string>
+    <string name="wifi_only">التحميل عبر Wi‑Fi فقط</string>
+    <string name="wifi_only_hint">لا يبدأ التحميل على بيانات الجوال لتوفير باقتك.</string>
+    <string name="err_wifi_only">التحميل عبر Wi‑Fi فقط مفعّل. اتصل بشبكة Wi‑Fi ثم أعد المحاولة.</string>
 </resources>

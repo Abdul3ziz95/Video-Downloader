@@ -168,6 +168,7 @@ class MainVM : ViewModel() {
     }
 
     fun setEmbedMeta(v: Boolean) = viewModelScope.launch { App.settings.setEmbedMeta(v) }
+    fun setWifiOnly(v: Boolean) = viewModelScope.launch { App.settings.setWifiOnly(v) }
     fun setSubLang(v: String) = viewModelScope.launch { App.settings.setSubLang(v) }
 
     fun pause(id: Long) = DownloadService.pause(ctx, id)

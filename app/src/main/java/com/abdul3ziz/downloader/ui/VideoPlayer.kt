@@ -19,7 +19,10 @@ import androidx.media3.ui.PlayerView
 
 /** In-app player (Media3/ExoPlayer) for a remote preview URL or a saved local file. */
 @Composable
-fun VideoPlayer(uri: String, headers: Map<String, String> = emptyMap(), modifier: Modifier = Modifier) {
+fun VideoPlayer(
+    uri: String, headers: Map<String, String> = emptyMap(), modifier: Modifier = Modifier,
+    autoPlay: Boolean = true, onReady: (ExoPlayer) -> Unit = {}, onError: (String) -> Unit = {}
+) {
     val ctx = LocalContext.current
     val player = remember(uri) {
         val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(headers).setAllowCrossProtocolRedirects(true)
@@ -28,10 +31,17 @@ fun VideoPlayer(uri: String, headers: Map<String, String> = emptyMap(), modifier
             .build().apply {
                 setMediaItem(MediaItem.fromUri(Uri.parse(uri)))
                 prepare()
-                playWhenReady = true
+                playWhenReady = autoPlay
             }
     }
-    DisposableEffect(player) { onDispose { player.release() } }
+    DisposableEffect(player) {
+        val l = object : androidx.media3.common.Player.Listener {
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) { onError(error.errorCodeName) }
+        }
+        player.addListener(l)
+        onReady(player)
+        onDispose { player.removeListener(l); player.release() }
+    }
     AndroidView(
         modifier = modifier,
         factory = { c -> PlayerView(c).apply { this.player = player; useController = true } }

@@ -21,7 +21,8 @@ data class Settings(
     val concurrent: Int = 2,
     val notifications: Boolean = true,
     val embedMeta: Boolean = true,        // cover art + title/artist inside the file
-    val subLang: String = ""             // "" off | ar | en | ar,en
+    val subLang: String = "",            // "" off | ar | en | ar,en
+    val wifiOnly: Boolean = false
 )
 
 class SettingsStore(private val context: Context) {
@@ -35,6 +36,7 @@ class SettingsStore(private val context: Context) {
         val notif = booleanPreferencesKey("notif")
         val embed = booleanPreferencesKey("embed")
         val subs = stringPreferencesKey("subs")
+        val wifi = booleanPreferencesKey("wifi")
     }
 
     val flow: Flow<Settings> = context.dataStore.data.map { it.toSettings() }
@@ -48,7 +50,8 @@ class SettingsStore(private val context: Context) {
         concurrent = this[K.conc] ?: 2,
         notifications = this[K.notif] ?: true,
         embedMeta = this[K.embed] ?: true,
-        subLang = this[K.subs] ?: ""
+        subLang = this[K.subs] ?: "",
+        wifiOnly = this[K.wifi] ?: false
     )
 
     suspend fun setLanguage(v: String) = context.dataStore.edit { it[K.lang] = v }
@@ -60,4 +63,5 @@ class SettingsStore(private val context: Context) {
     suspend fun setNotifications(v: Boolean) = context.dataStore.edit { it[K.notif] = v }
     suspend fun setEmbedMeta(v: Boolean) = context.dataStore.edit { it[K.embed] = v }
     suspend fun setSubLang(v: String) = context.dataStore.edit { it[K.subs] = v }
+    suspend fun setWifiOnly(v: Boolean) = context.dataStore.edit { it[K.wifi] = v }
 }

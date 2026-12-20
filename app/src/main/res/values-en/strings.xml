@@ -191,4 +191,12 @@
     <string name="select_all">Select all</string>
     <string name="save_n">Save (%1$d)</string>
     <string name="trim_length">Clip length: %1$s</string>
+    <string name="in_progress">In progress</string>
+    <string name="preview_failed">The preview cannot be played on this device, but downloading still works.</string>
+    <string name="set_start">Start here</string>
+    <string name="set_end">End here</string>
+    <string name="trim_full">Whole video</string>
+    <string name="wifi_only">Download on Wi‑Fi only</string>
+    <string name="wifi_only_hint">Downloads will not start on mobile data.</string>
+    <string name="err_wifi_only">Wi‑Fi only is on. Connect to Wi‑Fi and retry.</string>
 </resources>
